@@ -69,6 +69,40 @@ Texture blueTexture;
 Sprite madelineSprite;
 
 //=======FUNCTIONS=========
+bool loadMadelineImages();
+void setMadelineColor(bool isBlue);
+void initRooms();
+void load_room (int roomID);
+void rendering(RenderWindow& window);
+void renderRoomAndHUD(RenderWindow& window);
+void loadRoomAndRespawn(int roomIndex);
+void updateMovement();
+void handleDash();
+void handleSpringsAndCrystals();
+bool handleHazardsStrawberriesAndExit();
+void updateRanking(const string& name);
+
+int main() {
+    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
+    window.setFramerateLimit(60);
+    initRooms();
+    if (!loadMadelineImages()) {
+        cout << "shit";
+        cin.get();
+        return 1; // aashan law fe error fl uploading y'fl el program
+    }
+    load_room(0);
+    while (window.isOpen()) {
+        Event event;
+        while (window.pollEvent(event))
+            if (event.type == Event::Closed) window.close();
+        window.clear(Color(30, 30, 60));
+        rendering(window);
+        window.display();
+    }
+    return 0;
+}
+
 bool loadMadelineImages() {
     redTexture.loadFromFile("../assets/madeline_red.png");
     blueTexture.loadFromFile("../assets/madeline_blue.png");
@@ -170,33 +204,4 @@ void rendering(RenderWindow& window){
     setMadelineColor(madeline.IsDashing);
     madelineSprite.setPosition(madeline.X, madeline.Y);
     window.draw(madelineSprite);
-}
-
-void renderRoomAndHUD(RenderWindow& window);
-void loadRoomAndRespawn(int roomIndex);
-void updateMovement();
-void handleDash();
-void handleSpringsAndCrystals();
-bool handleHazardsStrawberriesAndExit();
-void updateRanking(const string& name);
-
-int main() {
-    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
-    window.setFramerateLimit(60);
-    initRooms();
-    if (!loadMadelineImages()) {
-        cout << "shit";
-        cin.get();
-        return 1; // aashan law fe error fl uploading y'fl el program
-    }
-    load_room(0);
-    while (window.isOpen()) {
-        Event event;
-        while (window.pollEvent(event))
-            if (event.type == Event::Closed) window.close();
-        window.clear(Color(30, 30, 60));
-        rendering(window);
-        window.display();
-    }
-    return 0;
 }
