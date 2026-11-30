@@ -216,7 +216,6 @@ void updateMovement(float dt) {
     const float gravity = 900.0f;
 
     madeline.VelocityX = 0;
-    madeline.VelocityY = 0;
     
     //Reading Input
 
@@ -230,9 +229,10 @@ void updateMovement(float dt) {
 
     if (Keyboard::isKeyPressed(Keyboard::Space)) {
         madeline.VelocityY = -200;
-        madeline.VelocityY += gravity * dt;
     }
-
+    
+    madeline.VelocityY += gravity * dt;
+    
     madeline.X += madeline.VelocityX * dt;
     madeline.Y += madeline.VelocityY * dt;
     
