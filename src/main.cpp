@@ -92,10 +92,20 @@ int main() {
         return 1; // aashan law fe error fl uploading y'fl el program
     }
     load_room(0);
+    
+    Clock clock;
+
     while (window.isOpen()) {
+        float dt = clock.restart().asSeconds();
+        if (dt > 0.05f) dt = 0.05f;
         Event event;
         while (window.pollEvent(event))
+        {
             if (event.type == Event::Closed) window.close();
+        }
+        
+        updateMovement(dt);
+
         window.clear(Color(30, 30, 60));
         rendering(window);
         window.display();
@@ -204,4 +214,29 @@ void rendering(RenderWindow& window){
     setMadelineColor(madeline.IsDashing);
     madelineSprite.setPosition(madeline.X, madeline.Y);
     window.draw(madelineSprite);
+}
+void updateMovement(float dt) {
+    const float gravity = 900.0f;
+
+    madeline.VelocityX = 0;
+    
+    //Reading Input
+
+    if (Keyboard::isKeyPressed(Keyboard::A)) {
+        madeline.VelocityX = -200;
+    }
+    if (Keyboard::isKeyPressed(Keyboard::D))
+    {
+        madeline.VelocityX = 200;
+    }
+
+    if (Keyboard::isKeyPressed(Keyboard::Space)) {
+        madeline.VelocityY = -200;
+    }
+    
+    madeline.VelocityY += gravity * dt;
+    
+    madeline.X += madeline.VelocityX * dt;
+    madeline.Y += madeline.VelocityY * dt;
+    
 }
