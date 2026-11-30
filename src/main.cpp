@@ -70,13 +70,14 @@ Sprite madelineSprite;
 
 //=======FUNCTIONS=========
 bool loadMadelineImages();
+bool checkIsOnGround();
 void setMadelineColor(bool isBlue);
 void initRooms();
 void load_room (int roomID);
 void rendering(RenderWindow& window);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
-void updateMovement();
+void updateMovement(float dt);
 void handleDash();
 void handleSpringsAndCrystals();
 bool handleHazardsStrawberriesAndExit();
@@ -240,3 +241,8 @@ void updateMovement(float dt) {
     madeline.Y += madeline.VelocityY * dt;
     
 }
+
+bool checkIsOnGround() {
+    
+}
+
