@@ -62,6 +62,8 @@ Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
 Madeline madeline;
 int currentRoom = 0;
+Texture madelineTexture;
+Sprite madelineSprite;
 
 
 void initRooms() {
