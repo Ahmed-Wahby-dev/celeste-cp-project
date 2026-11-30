@@ -1,5 +1,6 @@
 #include <SFML/Graphics.hpp>
 #include <string>
+#include <iostream>
 using namespace std;
 using namespace sf;
 
@@ -69,15 +70,23 @@ Sprite madelineSprite;
 
 //=======FUNCTIONS=========
 bool loadMadelineImages() {
-    if (!redTexture.loadFromFile("assets/madeline_red.png") || !blueTexture.loadFromFile("assets/madeline_blue.png")) {
+    redTexture.loadFromFile("../assets/madeline_red.png");
+    blueTexture.loadFromFile("../assets/madeline_blue.png");
+
+    if (!redTexture.loadFromFile("../assets/madeline_red.png")) {
+        cout << "Failed to load madeline_red.png\n";
         return false;
     }
-    madelineSprite.setTexture(redTexture);// yebd' b red
-    madelineSprite.setScale(
-        static_cast<float>(TILE) / 16,
-        static_cast<float>(TILE) / 16
-    );
 
+    if (!blueTexture.loadFromFile("../assets/madeline_blue.png")) {
+        cout << "Failed to load madeline_blue.png\n";
+        return false;
+    }
+
+    madelineSprite.setTexture(redTexture);
+
+    float scale = static_cast<float>(TILE) / redTexture.getSize().y;
+    madelineSprite.setScale(scale, scale);
     return true;
 }
 
@@ -176,6 +185,8 @@ int main() {
     window.setFramerateLimit(60);
     initRooms();
     if (!loadMadelineImages()) {
+        cout << "shit";
+        cin.get();
         return 1; // aashan law fe error fl uploading y'fl el program
     }
     load_room(0);
