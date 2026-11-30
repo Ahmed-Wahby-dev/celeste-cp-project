@@ -55,6 +55,7 @@ struct RoomMap {
     float SpawnX, SpawnY;
 };
 
+//=======GLOBAL VARIABLES=========
 PlayerRecord players[MAX_PLAYERS];
 int playerCount = 0;
 RoomMap rooms[NUM_ROOMS];
@@ -62,10 +63,31 @@ Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
 Madeline madeline;
 int currentRoom = 0;
-Texture madelineTexture;
+Texture redTexture;
+Texture blueTexture;
 Sprite madelineSprite;
 
+//=======FUNCTIONS=========
+bool loadMadelineImages() {
+    if (!redTexture.loadFromFile("assets/madeline_red.png") || !blueTexture.loadFromFile("assets/madeline_blue.png")) {
+        return false;
+    }
+    madelineSprite.setTexture(redTexture);// yebd' b red
+    madelineSprite.setScale(
+        static_cast<float>(TILE) / 16,
+        static_cast<float>(TILE) / 16
+    );
 
+    return true;
+}
+
+void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dashing wla la
+    if (isBlue) {
+        madelineSprite.setTexture(blueTexture);
+    } else {
+        madelineSprite.setTexture(redTexture);
+    }
+}
 void initRooms() {
     const char* room0[ROWS] = {
         "########################",
@@ -89,7 +111,7 @@ void initRooms() {
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
             rooms[0].Grid[r][c] = room0[r][c];
-            if (room0[r][c] == 'P') {            // find the spawn tile
+            if (room0[r][c] == 'P') {            //da kda el madeline
                 rooms[0].SpawnX = c * TILE;
                 rooms[0].SpawnY = r * TILE;
             }
@@ -136,10 +158,9 @@ void rendering(RenderWindow& window){
             window.draw(tile);
         }
     }
-    RectangleShape body(Vector2f(TILE, TILE));
-    body.setFillColor(madeline.CanDash ? Color(230, 60, 60) : Color(70, 130, 230));
-    body.setPosition(madeline.X, madeline.Y);
-    window.draw(body);
+    setMadelineColor(madeline.IsDashing);
+    madelineSprite.setPosition(madeline.X, madeline.Y);
+    window.draw(madelineSprite);
 }
 
 void renderRoomAndHUD(RenderWindow& window);
@@ -154,6 +175,9 @@ int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
     window.setFramerateLimit(60);
     initRooms();
+    if (!loadMadelineImages()) {
+        return 1; // aashan law fe error fl uploading y'fl el program
+    }
     load_room(0);
     while (window.isOpen()) {
         Event event;
