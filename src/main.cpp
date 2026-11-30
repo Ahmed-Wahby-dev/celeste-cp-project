@@ -62,6 +62,85 @@ Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
 Madeline madeline;
 int currentRoom = 0;
+Texture madelineTexture;
+Sprite madelineSprite;
+
+
+void initRooms() {
+    const char* room0[ROWS] = {
+        "########################",
+        "#......................#",
+        "#......................#",
+        "#......................#",
+        "#......................#",
+        "#......................#",
+        "#.....................E#",
+        "#..................#####",
+        "#......................#",
+        "#...........####.......#",
+        "#......................#",
+        "#....####..............#",
+        "#......................#",
+        "#.P..........^^^.......#",
+        "########################"
+    };
+
+    rooms[0].RoomID = 0;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            rooms[0].Grid[r][c] = room0[r][c];
+            if (room0[r][c] == 'P') {            // find the spawn tile
+                rooms[0].SpawnX = c * TILE;
+                rooms[0].SpawnY = r * TILE;
+            }
+        }
+    }
+}
+
+void load_room (int roomID) {
+    currentRoom = roomID;
+    madeline.X = rooms[roomID].SpawnX;
+    madeline.Y = rooms[roomID].SpawnY;
+    madeline.VelocityX = 0;
+    madeline.VelocityY = 0;
+    madeline.DashTimer = 0;
+    madeline.FacingDirX = 1; 
+    madeline.FacingDirY = 0;
+    madeline.DeathCount = 0;
+    madeline.Score = 0;
+    madeline.CanDash = true;
+    madeline.IsDashing = false;
+}
+
+void rendering(RenderWindow& window){
+    RectangleShape tile(Vector2f(TILE, TILE));
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            char tileType = rooms[currentRoom].Grid[r][c];
+            if (tileType == '#') {
+                tile.setFillColor(Color(100, 100, 100)); // rock
+            } 
+            else if (tileType == '^') {
+                tile.setFillColor(Color(255, 0, 0)); // spikes
+            } 
+            else if (tileType == 'S') {
+                tile.setFillColor(Color(0, 255, 0)); // spring
+            } 
+            else if (tileType == 'E') {
+                tile.setFillColor(Color(0, 0, 255)); // exit
+            } 
+            else {
+                continue; // empty space
+            }
+            tile.setPosition(c * TILE, r * TILE);
+            window.draw(tile);
+        }
+    }
+    RectangleShape body(Vector2f(TILE, TILE));
+    body.setFillColor(madeline.CanDash ? Color(230, 60, 60) : Color(70, 130, 230));
+    body.setPosition(madeline.X, madeline.Y);
+    window.draw(body);
+}
 
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
@@ -72,12 +151,16 @@ bool handleHazardsStrawberriesAndExit();
 void updateRanking(const string& name);
 
 int main() {
-    RenderWindow window(VideoMode(400, 300), "SFML test");
+    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
+    window.setFramerateLimit(60);
+    initRooms();
+    load_room(0);
     while (window.isOpen()) {
         Event event;
         while (window.pollEvent(event))
             if (event.type == Event::Closed) window.close();
         window.clear(Color(30, 30, 60));
+        rendering(window);
         window.display();
     }
     return 0;
