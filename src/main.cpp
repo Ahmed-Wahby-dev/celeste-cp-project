@@ -76,7 +76,7 @@ void load_room (int roomID);
 void rendering(RenderWindow& window);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
-void updateMovement();
+void updateMovement(float dt);
 void handleDash();
 void handleSpringsAndCrystals();
 bool handleHazardsStrawberriesAndExit();
