@@ -39,7 +39,7 @@ struct Madeline {
 struct Strawberry {
     int ID, RoomID;
     float X, Y;
-    int PointsValue;
+    int PointsValue = 100;
     bool IsCollected;
 };
 
@@ -59,6 +59,8 @@ struct RoomMap {
 //=======GLOBAL VARIABLES=========
 PlayerRecord players[MAX_PLAYERS];
 int playerCount = 0;
+int strawberryCount = 0;
+int crystalCount = 0;
 RoomMap rooms[NUM_ROOMS];
 Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
@@ -72,27 +74,33 @@ Sprite madelineSprite;
 bool loadMadelineImages();
 void setMadelineColor(bool isBlue);
 void initRooms();
-void load_room (int roomID);
+void initObjects();
+void startNewGame();
+void loadRoom (int roomID);
 void rendering(RenderWindow& window);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
+char getTileAt(int x, int y);
+bool touches(float x, float y);
+bool isSolid(int x, int y);
 void updateMovement(float dt);
 void handleDash();
 void handleSpringsAndCrystals();
-bool handleHazardsStrawberriesAndExit();
+void handleHazardsStrawberriesAndExit();
+void respawnPlayer(int roomID);
 void updateRanking(const string& name);
 
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
     window.setFramerateLimit(60);
     initRooms();
+    initObjects();
     if (!loadMadelineImages()) {
-        cout << "shit";
         cin.get();
         return 1; // aashan law fe error fl uploading y'fl el program
     }
-    load_room(0);
-    
+    loadRoom(0);
+
     Clock clock;
 
     while (window.isOpen()) {
@@ -105,6 +113,9 @@ int main() {
         }
         
         updateMovement(dt);
+
+        handleSpringsAndCrystals();
+        handleHazardsStrawberriesAndExit();
 
         window.clear(Color(30, 30, 60));
         rendering(window);
@@ -141,6 +152,7 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
         madelineSprite.setTexture(redTexture);
     }
 }
+
 void initRooms() {
     const char* room0[ROWS] = {
         "########################",
@@ -156,7 +168,7 @@ void initRooms() {
         "#......................#",
         "#....####..............#",
         "#......................#",
-        "#.P..........^^^.......#",
+        "#.P..C...B...^^^.......#",
         "########################"
     };
 
@@ -171,8 +183,44 @@ void initRooms() {
         }
     }
 }
+void initObjects() {
+    strawberryCount = 0;
+    crystalCount = 0;
+    for (int room = 0; room < NUM_ROOMS; room++) {
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                char t = rooms[room].Grid[r][c];
+                if (t == 'B' && strawberryCount < MAX_STRAWBERRIES) {
+                    strawberries[strawberryCount].ID = strawberryCount;
+                    strawberries[strawberryCount].RoomID = room;
+                    strawberries[strawberryCount].X = c * TILE;
+                    strawberries[strawberryCount].Y = r * TILE;
+                    strawberries[strawberryCount].IsCollected = false;
+                    strawberryCount++;
+                    rooms[room].Grid[r][c] = '.';   // the tile is empty now; the strawberry is drawn from the array
+                }
+                else if (t == 'C' && crystalCount < MAX_CRYSTALS) {
+                    crystals[crystalCount].ID = crystalCount;
+                    crystals[crystalCount].RoomID = room;
+                    crystals[crystalCount].X = c * TILE;
+                    crystals[crystalCount].Y = r * TILE;
+                    crystals[crystalCount].IsActive = true;
+                    crystals[crystalCount].RespawnTimer = 0;
+                    crystalCount++;
+                    rooms[room].Grid[r][c] = '.';
+                }
+            }
+        }
+    }
+}
 
-void load_room (int roomID) {
+void startNewGame(){
+    loadRoom(0);
+    madeline.DeathCount = 0;
+    madeline.Score = 0;
+}
+
+void loadRoom (int roomID) {
     currentRoom = roomID;
     madeline.X = rooms[roomID].SpawnX;
     madeline.Y = rooms[roomID].SpawnY;
@@ -181,27 +229,28 @@ void load_room (int roomID) {
     madeline.DashTimer = 0;
     madeline.FacingDirX = 1; 
     madeline.FacingDirY = 0;
-    madeline.DeathCount = 0;
-    madeline.Score = 0;
+    //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
+    //madeline.Score = 0; momken yerga3 law 3ayzeen score per room
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
 
 void rendering(RenderWindow& window){
+    //render Room
     RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
-            char tileType = rooms[currentRoom].Grid[r][c];
-            if (tileType == '#') {
+            char currentTileChar = getTileAt(r, c);
+            if (currentTileChar == '#') {
                 tile.setFillColor(Color(100, 100, 100)); // rock
             } 
-            else if (tileType == '^') {
+            else if (currentTileChar == '^') {
                 tile.setFillColor(Color(255, 0, 0)); // spikes
             } 
-            else if (tileType == 'S') {
+            else if (currentTileChar == 'S') {
                 tile.setFillColor(Color(0, 255, 0)); // spring
             } 
-            else if (tileType == 'E') {
+            else if (currentTileChar == 'E') {
                 tile.setFillColor(Color(0, 0, 255)); // exit
             } 
             else {
@@ -211,12 +260,58 @@ void rendering(RenderWindow& window){
             window.draw(tile);
         }
     }
+
+    //render srawberries
+    CircleShape berry(TILE / 3);
+    berry.setFillColor(Color::Red);
+    for (int i = 0; i < strawberryCount; i++) {
+        if (strawberries[i].RoomID != currentRoom) continue;
+        if (strawberries[i].IsCollected) continue;
+        berry.setPosition(strawberries[i].X + 5, strawberries[i].Y + 5);
+        window.draw(berry);
+    }
+
+    //render dash crystals
+    RectangleShape gem(Vector2f(TILE / 2, TILE / 2));
+    gem.setRotation(45);
+    for (int i = 0; i < crystalCount; i++) {
+        if (crystals[i].RoomID != currentRoom) continue;
+
+        if (crystals[i].IsActive) {
+            gem.setFillColor(Color::Green);
+        }
+        else {
+            gem.setFillColor(Color(0, 255, 0, 60));     // faded while it respawns
+        }
+        gem.setPosition(crystals[i].X + TILE / 2, crystals[i].Y + 4);
+        window.draw(gem);
+    }
+
     setMadelineColor(madeline.IsDashing);
     madelineSprite.setPosition(madeline.X, madeline.Y);
+
     window.draw(madelineSprite);
 }
+
+char getTileAt(int x, int y){
+    char currentTileChar = rooms[currentRoom].Grid[x][y];
+    return currentTileChar;
+}
+
+bool touches(float x, float y) {
+    return madeline.X < x + TILE && madeline.X + TILE > x &&
+           madeline.Y < y + TILE && madeline.Y + TILE > y;
+}
+
+bool isSolid(int x, int y){
+    if (getTileAt(x, y) == '#'){
+        return true;
+    }
+    return false;
+}
+
 void updateMovement(float dt) {
-    const float gravity = 900.0f;
+    const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision
 
     madeline.VelocityX = 0;
     
@@ -239,4 +334,52 @@ void updateMovement(float dt) {
     madeline.X += madeline.VelocityX * dt;
     madeline.Y += madeline.VelocityY * dt;
     
+}
+
+void handleSpringsAndCrystals(){
+    //handle Crystals
+    for (int i = 0; i < crystalCount; i++) {
+        if (crystals[i].RoomID != currentRoom) continue;
+
+        if (crystals[i].IsActive && touches(crystals[i].X, crystals[i].Y) && !madeline.CanDash) {
+            crystals[i].IsActive = false;
+            crystals[i].RespawnTimer = 150;
+            madeline.CanDash = true;
+        }
+
+        if (!crystals[i].IsActive) {
+            crystals[i].RespawnTimer--;
+            if (crystals[i].RespawnTimer <= 0) {
+                crystals[i].IsActive = true;
+            }
+        }
+    }
+
+    //lesa fadel handling el springs
+}
+void handleHazardsStrawberriesAndExit(){
+    //handling strawberries
+    for (int i = 0; i < strawberryCount; i++) {
+        if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
+            strawberries[i].IsCollected = true;
+            madeline.Score += strawberries[i].PointsValue;
+        }
+    }
+    //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
+    //w n5ally kol wa7da function 3ashan yeb2a andaf azon
+}
+
+void respawnPlayer(int roomID){
+    madeline.X = rooms[roomID].SpawnX;
+    madeline.Y = rooms[roomID].SpawnY;
+    madeline.VelocityX = 0;
+    madeline.VelocityY = 0;
+    madeline.DashTimer = 0;
+    madeline.FacingDirX = 1; 
+    madeline.FacingDirY = 0;
+
+    madeline.DeathCount += 1;
+
+    madeline.CanDash = true;
+    madeline.IsDashing = false;
 }
