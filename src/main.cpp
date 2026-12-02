@@ -27,6 +27,7 @@ struct PlayerRecord {
 
 struct Madeline {
     float X, Y;
+    float width, height;
     float VelocityX, VelocityY;
     int DashTimer;
     int FacingDirX, FacingDirY;
@@ -74,6 +75,7 @@ Sprite madelineSprite;
 bool loadMadelineImages();
 void setMadelineColor(bool isBlue);
 void initRooms();
+void checkIsOnGround(bool& x);
 void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
@@ -224,6 +226,9 @@ void loadRoom (int roomID) {
     currentRoom = roomID;
     madeline.X = rooms[roomID].SpawnX;
     madeline.Y = rooms[roomID].SpawnY;
+    // Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
+    madeline.width = madelineSprite.getGlobalBounds().width;
+    madeline.height = madelineSprite.getGlobalBounds().height;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -298,9 +303,10 @@ char getTileAt(int x, int y){
     return currentTileChar;
 }
 
+// 3amalt changes baseeta 3lshan el collision yb2a 3ala asas el size bta3 madeline msh 3ala asas el tile size
 bool touches(float x, float y) {
-    return madeline.X < x + TILE && madeline.X + TILE > x &&
-           madeline.Y < y + TILE && madeline.Y + TILE > y;
+    return madeline.X < x + TILE && madeline.X + madeline.width > x &&
+           madeline.Y < y + TILE && madeline.Y + madeline.height > y;
 }
 
 bool isSolid(int x, int y){
@@ -311,9 +317,10 @@ bool isSolid(int x, int y){
 }
 
 void updateMovement(float dt) {
-    const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision
+    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision
 
     madeline.VelocityX = 0;
+    checkIsOnGround(madeline.IsOnGround);
     
     //Reading Input
 
@@ -325,14 +332,17 @@ void updateMovement(float dt) {
         madeline.VelocityX = 200;
     }
 
-    if (Keyboard::isKeyPressed(Keyboard::Space)) {
-        madeline.VelocityY = -200;
+    if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
+        madeline.VelocityY = -400;
     }
     
     madeline.VelocityY += gravity * dt;
     
     madeline.X += madeline.VelocityX * dt;
     madeline.Y += madeline.VelocityY * dt;
+
+    checkIsOnGround(madeline.IsOnGround);
+
     
 }
 
@@ -382,4 +392,23 @@ void respawnPlayer(int roomID){
 
     madeline.CanDash = true;
     madeline.IsDashing = false;
+}
+
+void checkIsOnGround(bool& x) {
+    // Getting all the variables we need to check if she is grounded or not
+
+    float bottom = madeline.Y + madeline.height;
+    int row = bottom / TILE;
+    int leftCol = madeline.X / TILE;
+    int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+    // Checks if she is outside the grid or if she is touching the ground
+
+    if (row < 0 || row >= ROWS || leftCol < 0 || leftCol >= COLS 
+        || rightCol < 0 || rightCol >= COLS || isSolid(row, leftCol) || isSolid(row, rightCol)) {
+        x = true;
+    }
+    else {
+        x = false;
+    }
 }
