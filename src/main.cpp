@@ -75,7 +75,7 @@ Sprite madelineSprite;
 bool loadMadelineImages();
 void setMadelineColor(bool isBlue);
 void initRooms();
-void checkIsOnGround();
+void checkIsOnGround(bool& x);
 void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
@@ -317,9 +317,10 @@ bool isSolid(int x, int y){
 }
 
 void updateMovement(float dt) {
-    const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision
+    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision
 
     madeline.VelocityX = 0;
+    checkIsOnGround(madeline.IsOnGround);
     
     //Reading Input
 
@@ -331,14 +332,17 @@ void updateMovement(float dt) {
         madeline.VelocityX = 200;
     }
 
-    if (Keyboard::isKeyPressed(Keyboard::Space)) {
-        madeline.VelocityY = -200;
+    if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
+        madeline.VelocityY = -400;
     }
     
     madeline.VelocityY += gravity * dt;
     
     madeline.X += madeline.VelocityX * dt;
     madeline.Y += madeline.VelocityY * dt;
+
+    checkIsOnGround(madeline.IsOnGround);
+
     
 }
 
@@ -392,7 +396,7 @@ void respawnPlayer(int roomID){
 
 void checkIsOnGround(bool& x) {
     // Getting all the variables we need to check if she is grounded or not
-    
+
     float bottom = madeline.Y + madeline.height;
     int row = bottom / TILE;
     int leftCol = madeline.X / TILE;
