@@ -85,12 +85,17 @@ void loadRoomAndRespawn(int roomIndex);
 char getTileAt(int x, int y);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
+bool isoutofbounds();
+bool touchingspikes();
 void updateMovement(float dt);
 void handleDash();
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
+
+//=======SPIKES========
+
 
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
@@ -309,6 +314,30 @@ bool touches(float x, float y) {
            madeline.Y < y + TILE && madeline.Y + madeline.height > y;
 }
 
+bool touchingspikes() {
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (getTileAt(r, c) == '^' && touches(c * TILE, r * TILE)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool isoutofbounds() {
+if (madeline.Y > ROWS * TILE){
+return true; 
+}
+if (madeline.X > COLS * TILE){
+    return true;
+}
+if ((madeline.X + madeline.width) < 0) {
+    return true;
+}
+return false;
+}
+
 bool isSolid(int x, int y){
     if (getTileAt(x, y) == '#'){
         return true;
@@ -317,7 +346,7 @@ bool isSolid(int x, int y){
 }
 
 void updateMovement(float dt) {
-    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision
+    const float gravity = 000; //test m5aleeha zero l7ad ma ne3mel el collision
 
     madeline.VelocityX = 0;
     checkIsOnGround(madeline.IsOnGround);
@@ -374,10 +403,19 @@ void handleHazardsStrawberriesAndExit(){
             strawberries[i].IsCollected = true;
             madeline.Score += strawberries[i].PointsValue;
         }
+
+     }
+
+    // handling spikes and falling out of the room
+    if (touchingspikes() || isoutofbounds()) {
+        respawnPlayer(currentRoom);
+        cout << "Deaths: " << madeline.DeathCount << "\n";
+        return;
     }
+}
     //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
     //w n5ally kol wa7da function 3ashan yeb2a andaf azon
-}
+
 
 void respawnPlayer(int roomID){
     madeline.X = rooms[roomID].SpawnX;
