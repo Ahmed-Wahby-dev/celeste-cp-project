@@ -108,6 +108,7 @@ IntRect rockTiles[16] = {
 bool loadMadelineImages();
 void setMadelineColor(bool isBlue);
 void initRooms();
+void checkIsOnGround();
 void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
@@ -118,6 +119,8 @@ char getTileAt(int x, int y);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
 void updateMovement(float dt);
+void handleWallCollisions();
+void handleVerticalCollisions();
 void handleDash();
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
@@ -348,6 +351,7 @@ void updateMovement(float dt) {
     const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision
 
     madeline.VelocityX = 0;
+    checkIsOnGround(madeline.IsOnGround);
     
     //Reading Input
 
@@ -359,16 +363,32 @@ void updateMovement(float dt) {
         madeline.VelocityX = 200;
     }
 
-    if (Keyboard::isKeyPressed(Keyboard::Space)) {
-        madeline.VelocityY = -200;
+    if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
+        madeline.VelocityY = -400;
     }
     
     madeline.VelocityY += gravity * dt;
     
+    // Updating the X position after taking user's input
+
     madeline.X += madeline.VelocityX * dt;
+
+    // Checking if the X position collides with anything and handling it
+
+    handleWallCollisions();
+
+    // Updating the Y position after taking user's input
+
     madeline.Y += madeline.VelocityY * dt;
+
+    checkIsOnGround(madeline.IsOnGround);
+
     
+    // Updating madeline.IsOnGround after the last position in this frame
+
+    checkIsOnGround();
 }
+
 
 void handleSpringsAndCrystals(){
     //handle Crystals
@@ -418,3 +438,43 @@ void respawnPlayer(int roomID){
     madeline.IsDashing = false;
 }
 
+
+void updateAnimation(float dt) {
+    if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
+    if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
+
+    bool nowRunning = (madeline.VelocityX != 0);
+    if (nowRunning != isRunning) {      // switched between idle and running
+        isRunning = nowRunning;
+        animFrame = 0;
+        animTimer = 0.f;
+    }
+
+    if (isRunning) {
+        animTimer += dt;
+        if (animTimer >= FRAME_TIME) {
+            animTimer -= FRAME_TIME;
+            animFrame++;
+            if (animFrame >= RUN_FRAMES) animFrame = 0;
+        }
+    }
+}
+
+void checkIsOnGround(bool& x) {
+    // Getting all the variables we need to check if she is grounded or not
+
+    float bottom = madeline.Y + madeline.height;
+    int row = bottom / TILE;
+    int leftCol = madeline.X / TILE;
+    int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+    // Checks if she is outside the grid or if she is touching the ground
+
+    if (row < 0 || row >= ROWS || leftCol < 0 || leftCol >= COLS 
+        || rightCol < 0 || rightCol >= COLS || isSolid(row, leftCol) || isSolid(row, rightCol)) {
+        x = true;
+    }
+    else {
+        x = false;
+    }
+}
