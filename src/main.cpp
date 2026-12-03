@@ -110,7 +110,7 @@ bool loadMadelineImages();
 bool loadTileAtlas();
 void setMadelineColor(bool isBlue);
 void initRooms();
-void checkIsOnGround(bool& x);
+void checkIsOnGround();
 void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
@@ -122,6 +122,8 @@ bool isRockAt(int r, int c);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
 void updateMovement(float dt);
+void handleWallCollisions();
+void handleVerticalCollisions();
 void handleDash();
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
@@ -404,7 +406,7 @@ void updateMovement(float dt) {
     const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
     madeline.VelocityX = 0;
-    checkIsOnGround(madeline.IsOnGround);
+    checkIsOnGround();
     
     //Reading Input
 
@@ -417,18 +419,33 @@ void updateMovement(float dt) {
     }
 
     if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -400;
+        madeline.VelocityY = -435;
     }
     
     madeline.VelocityY += gravity * dt;
     
+    // Updating the X position after taking user's input
+
     madeline.X += madeline.VelocityX * dt;
+
+    // Checking if the X position collides with anything and handling it
+
+    handleWallCollisions();
+
+    // Updating the Y position after taking user's input
+
     madeline.Y += madeline.VelocityY * dt;
 
-    checkIsOnGround(madeline.IsOnGround);
+    // Checking if madeline is on ground and if the Y position collides with anything and handling it
 
+    checkIsOnGround();
+    handleVerticalCollisions();
     
+    // Updating madeline.IsOnGround after the last position in this frame
+
+    checkIsOnGround();
 }
+
 
 void handleSpringsAndCrystals(){
     //handle Crystals
@@ -500,7 +517,7 @@ void updateAnimation(float dt) {
     }
 }
 
-void checkIsOnGround(bool& x) {
+void checkIsOnGround() {
     // Getting all the variables we need to check if she is grounded or not
 
     float bottom = madeline.Y + madeline.height;
@@ -512,9 +529,70 @@ void checkIsOnGround(bool& x) {
 
     if (row < 0 || row >= ROWS || leftCol < 0 || leftCol >= COLS 
         || rightCol < 0 || rightCol >= COLS || isSolid(row, leftCol) || isSolid(row, rightCol)) {
-        x = true;
+        madeline.IsOnGround = true;
     }
     else {
-        x = false;
+        madeline.IsOnGround = false;
+    }
+}
+
+void handleWallCollisions() {
+
+    // Handling right wall collisions (Vx > 0)
+
+    if(madeline.VelocityX > 0) {
+        int Col = (madeline.X + madeline.width) / TILE;
+
+        int topRow = madeline.Y / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if(isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.X = Col * TILE - madeline.width;
+            madeline.VelocityX = 0;
+        }
+    }
+
+
+    // Handling left wall collisions (Vx < 0)
+
+    else if (madeline.VelocityX < 0) {
+        int Col = madeline.X / TILE;
+        
+        int topRow = madeline.Y / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.X = (Col + 1) * TILE;
+            madeline.VelocityX = 0;
+        }
+
+    }
+}
+
+
+void handleVerticalCollisions() {
+    // Handling Ground Collisions
+
+    if (madeline.IsOnGround && madeline.VelocityY > 0) {
+        int row = (madeline.Y + madeline.height) / TILE;
+        float tileTop = row * TILE;
+
+        madeline.Y = tileTop - madeline.height;
+        madeline.VelocityY = 0;
+    }
+    
+    // Handling Ceiling Collisions
+
+    if (madeline.VelocityY < 0) {
+        int row = madeline.Y / TILE;
+        int leftCol = madeline.X / TILE;
+        int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+        if (isSolid(row, leftCol) || isSolid(row, rightCol)) {
+            float tileBottom = (row + 1) * TILE;
+
+            madeline.Y = tileBottom;
+            madeline.VelocityY = 0;
+        }
     }
 }
