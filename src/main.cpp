@@ -150,6 +150,8 @@ char getTileAt(int x, int y);
 bool isRockAt(int r, int c);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
+bool isoutofbounds();
+bool touchingspikes();
 void updateMovement(float dt);
 void handleWallCollisions();
 void handleVerticalCollisions();
@@ -506,6 +508,30 @@ bool touches(float x, float y) {
            madeline.Y < y + TILE && madeline.Y + madeline.height > y;
 }
 
+bool touchingspikes() {
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (getTileAt(r, c) == '^' && touches(c * TILE, r * TILE)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool isoutofbounds() {
+if (madeline.Y > ROWS * TILE){
+return true; 
+}
+if (madeline.X > COLS * TILE){
+    return true;
+}
+if ((madeline.X + madeline.width) < 0) {
+    return true;
+}
+return false;
+}
+
 bool isSolid(int x, int y){
     if (getTileAt(x, y) == '#'){
         return true;
@@ -588,10 +614,19 @@ void handleHazardsStrawberriesAndExit(){
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
+
+     }
+
+    // handling spikes and falling out of the room
+    if (touchingspikes() || isoutofbounds()) {
+        respawnPlayer(currentRoom);
+        cout << "Deaths: " << madeline.DeathCount << "\n";
+        return;
     }
+}
     //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
     //w n5ally kol wa7da function 3ashan yeb2a andaf azon
-}
+
 
 void respawnPlayer(int roomID){
     madeline.X = rooms[roomID].SpawnX;
