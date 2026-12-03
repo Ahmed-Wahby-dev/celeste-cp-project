@@ -70,9 +70,31 @@ int currentRoom = 0;
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+Texture atlasTexture;
+Sprite tileSprite;
+//=======RocksSprites========
+IntRect rockTiles[16] = {
+    IntRect(48, 0,8,8),  //  0 alone
+    IntRect(56, 0,8,8),  //  1 up               (bottom of a pillar)
+    IntRect(48,16,8,8),  //  2 down             (top of a pillar)
+    IntRect(56,16,8,8),  //  3 up+down          (middle of a pillar)
+    IntRect(64, 0,8,8),  //  4 left             (right end of a platform)
+    IntRect(72, 0,8,8),  //  5 up+left          (bottom-right corner)
+    IntRect(64,16,8,8),  //  6 down+left        (top-right corner)
+    IntRect(72,16,8,8),  //  7 up+down+left     (room's RIGHT wall)
+    IntRect(48, 8,8,8),  //  8 right            (left end of a platform)
+    IntRect(56, 8,8,8),  //  9 up+right         (bottom-left corner)
+    IntRect(48,24,8,8),  // 10 down+right       (top-left corner)
+    IntRect(56,24,8,8),  // 11 up+down+right    (room's LEFT wall)
+    IntRect(64, 8,8,8),  // 12 left+right       (middle of a platform)
+    IntRect(72, 8,8,8),  // 13 up+left+right    (roof underside)
+    IntRect(64,24,8,8),  // 14 down+left+right  (snowy floor top)
+    IntRect(72,24,8,8)   // 15 all four         (inside the rock)
+};
 
 //=======FUNCTIONS=========
 bool loadMadelineImages();
+bool loadTileAtlas();
 void setMadelineColor(bool isBlue);
 void initRooms();
 void checkIsOnGround(bool& x);
@@ -83,6 +105,7 @@ void rendering(RenderWindow& window);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
 char getTileAt(int x, int y);
+bool isRockAt(int r, int c);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
 void updateMovement(float dt);
@@ -97,10 +120,16 @@ int main() {
     window.setFramerateLimit(60);
     initRooms();
     initObjects();
-    if (!loadMadelineImages()) {
+
+    if (!loadMadelineImages()){
         cin.get();
-        return 1; // aashan law fe error fl uploading y'fl el program
+        return 1;
     }
+    if (!loadTileAtlas()) {
+        cin.get();
+        return 1;
+    }
+
     loadRoom(0);
 
     Clock clock;
@@ -144,6 +173,15 @@ bool loadMadelineImages() {
 
     float scale = static_cast<float>(TILE) / redTexture.getSize().y;
     madelineSprite.setScale(scale, scale);
+    return true;
+}
+bool loadTileAtlas() {
+    if (!atlasTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
+        cout << "Failed to load TEXTURE_ATLAS.png\n";
+        return false;
+    }
+    tileSprite.setTexture(atlasTexture);
+    tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
     return true;
 }
 
@@ -235,7 +273,7 @@ void loadRoom (int roomID) {
     madeline.FacingDirX = 1; 
     madeline.FacingDirY = 0;
     //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
-    //madeline.Score = 0; momken yerga3 law 3ayzeen score per room
+    madeline.Score = 0; //per room
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
@@ -247,8 +285,25 @@ void rendering(RenderWindow& window){
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
             if (currentTileChar == '#') {
-                tile.setFillColor(Color(100, 100, 100)); // rock
-            } 
+                int index = 0;
+                if (isRockAt(r - 1, c)) index += 1;   // up
+                if (isRockAt(r + 1, c)) index += 2;   // down
+                if (isRockAt(r, c - 1)) index += 4;   // left
+                if (isRockAt(r, c + 1)) index += 8;   // right
+                tileSprite.setTextureRect(rockTiles[index]);
+
+                // inner corners: replace the tile picked above when a diagonal is empty
+                if (index == 15) {
+                    if      (!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(48,32,8,8));
+                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(56,32,8,8));
+                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(64,32,8,8));
+                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(72,32,8,8));
+                }
+
+                tileSprite.setPosition(c * TILE, r * TILE);
+                window.draw(tileSprite);
+                continue;
+            }
             else if (currentTileChar == '^') {
                 tile.setFillColor(Color(255, 0, 0)); // spikes
             } 
@@ -302,7 +357,10 @@ char getTileAt(int x, int y){
     char currentTileChar = rooms[currentRoom].Grid[x][y];
     return currentTileChar;
 }
-
+bool isRockAt(int r, int c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
+    return getTileAt(r, c) == '#';
+}
 // 3amalt changes baseeta 3lshan el collision yb2a 3ala asas el size bta3 madeline msh 3ala asas el tile size
 bool touches(float x, float y) {
     return madeline.X < x + TILE && madeline.X + madeline.width > x &&
