@@ -69,6 +69,21 @@ int currentRoom = 0;
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+Texture atlasTexture ;
+Sprite tileSprite ; 
+//=======ANIMATION=========
+const int RUN_FRAMES = 12;
+int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
+int runW[RUN_FRAMES] = { 15,  15,  15,  15,  15,  15,  15,  16,  15,  15,  15,  15};
+const int IDLE_X = 114;
+const int IDLE_W = 13;
+const int FRAME_TOP = 1;
+const int FRAME_H = 18;
+const float FRAME_TIME = 0.08f;   // seconds per frame
+
+bool isRunning = false;
+int animFrame = 0;
+float animTimer = 0.f;
 
 //=======FUNCTIONS=========
 bool loadMadelineImages();
@@ -89,7 +104,7 @@ void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
-
+void updateAnimation(float dt) ;
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
     window.setFramerateLimit(60);
@@ -125,11 +140,11 @@ int main() {
 }
 
 bool loadMadelineImages() {
-    redTexture.loadFromFile("../assets/madeline_red.png");
+    redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
     blueTexture.loadFromFile("../assets/madeline_blue.png");
 
-    if (!redTexture.loadFromFile("../assets/madeline_red.png")) {
-        cout << "Failed to load madeline_red.png\n";
+    if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
+        cout << "Failed to load TEXTURE_ATLAS.png\n";
         return false;
     }
 
@@ -383,3 +398,26 @@ void respawnPlayer(int roomID){
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
+
+
+void updateAnimation(float dt) {
+    if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
+    if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
+
+    bool nowRunning = (madeline.VelocityX != 0);
+    if (nowRunning != isRunning) {      // switched between idle and running
+        isRunning = nowRunning;
+        animFrame = 0;
+        animTimer = 0.f;
+    }
+
+    if (isRunning) {
+        animTimer += dt;
+        if (animTimer >= FRAME_TIME) {
+            animTimer -= FRAME_TIME;
+            animFrame++;
+            if (animFrame >= RUN_FRAMES) animFrame = 0;
+        }
+    }
+}
+
