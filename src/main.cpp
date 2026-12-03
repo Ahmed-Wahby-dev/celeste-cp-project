@@ -377,6 +377,10 @@ void initObjects() {
 }
 
 void startNewGame(){
+    //reset el strawberries collected
+    for (int i = 0; i < strawberryCount; i++) {
+        strawberries[i].IsCollected = false;
+    }
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
