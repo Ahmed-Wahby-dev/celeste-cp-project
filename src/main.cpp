@@ -84,6 +84,25 @@ const float FRAME_TIME = 0.08f;   // seconds per frame
 bool isRunning = false;
 int animFrame = 0;
 float animTimer = 0.f;
+//=======RocksSprites========
+IntRect rockTiles[16] = {
+    IntRect(48, 0,8,8),  //  0 alone
+    IntRect(56, 0,8,8),  //  1 up               (bottom of a pillar)
+    IntRect(48,16,8,8),  //  2 down             (top of a pillar)
+    IntRect(56,16,8,8),  //  3 up+down          (middle of a pillar)
+    IntRect(64, 0,8,8),  //  4 left             (right end of a platform)
+    IntRect(72, 0,8,8),  //  5 up+left          (bottom-right corner)
+    IntRect(64,16,8,8),  //  6 down+left        (top-right corner)
+    IntRect(72,16,8,8),  //  7 up+down+left     (room's RIGHT wall)
+    IntRect(48, 8,8,8),  //  8 right            (left end of a platform)
+    IntRect(56, 8,8,8),  //  9 up+right         (bottom-left corner)
+    IntRect(48,24,8,8),  // 10 down+right       (top-left corner)
+    IntRect(56,24,8,8),  // 11 up+down+right    (room's LEFT wall)
+    IntRect(64, 8,8,8),  // 12 left+right       (middle of a platform)
+    IntRect(72, 8,8,8),  // 13 up+left+right    (roof underside)
+    IntRect(64,24,8,8),  // 14 down+left+right  (snowy floor top)
+    IntRect(72,24,8,8)   // 15 all four         (inside the rock)
+};
 
 //=======FUNCTIONS=========
 bool loadMadelineImages();
@@ -104,7 +123,7 @@ void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
-void updateAnimation(float dt) ;
+
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
     window.setFramerateLimit(60);
@@ -128,7 +147,7 @@ int main() {
         }
         
         updateMovement(dt);
-        updateAnimation(dt);
+
         handleSpringsAndCrystals();
         handleHazardsStrawberriesAndExit();
 
@@ -140,11 +159,11 @@ int main() {
 }
 
 bool loadMadelineImages() {
-    redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
+    redTexture.loadFromFile("../assets/madeline_red.png");
     blueTexture.loadFromFile("../assets/madeline_blue.png");
 
-    if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
-        cout << "Failed to load TEXTURE_ATLAS.png\n";
+    if (!redTexture.loadFromFile("../assets/madeline_red.png")) {
+        cout << "Failed to load madeline_red.png\n";
         return false;
     }
 
@@ -302,23 +321,10 @@ void rendering(RenderWindow& window){
         window.draw(gem);
     }
 
-   IntRect rect;
-if (madeline.IsDashing) {
-    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
-    rect = madelineSprite.getTextureRect();
-} else {
-    madelineSprite.setTexture(redTexture);
-    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
-    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
-    madelineSprite.setTextureRect(rect);
-}
+    setMadelineColor(madeline.IsDashing);
+    madelineSprite.setPosition(madeline.X, madeline.Y);
 
-float scale = static_cast<float>(TILE) / rect.height;
-madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
-madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
-madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
-
-window.draw(madelineSprite);
+    window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
@@ -410,27 +416,5 @@ void respawnPlayer(int roomID){
 
     madeline.CanDash = true;
     madeline.IsDashing = false;
-}
-
-
-void updateAnimation(float dt) {
-    if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
-    if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
-
-    bool nowRunning = (madeline.VelocityX != 0);
-    if (nowRunning != isRunning) {      // switched between idle and running
-        isRunning = nowRunning;
-        animFrame = 0;
-        animTimer = 0.f;
-    }
-
-    if (isRunning) {
-        animTimer += dt;
-        if (animTimer >= FRAME_TIME) {
-            animTimer -= FRAME_TIME;
-            animFrame++;
-            if (animFrame >= RUN_FRAMES) animFrame = 0;
-        }
-    }
 }
 
