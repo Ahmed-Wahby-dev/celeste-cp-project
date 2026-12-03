@@ -14,7 +14,8 @@ const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6;   
+const int MAX_CRYSTALS = 6;  
+ 
 
 // ---- Structs (fields as in the PDF) ----
 struct PlayerRecord {
@@ -56,10 +57,22 @@ struct RoomMap {
     char Grid[ROWS][COLS];      // '#' rock, '^' spikes, 'S' spring,'P' spawn, 'E' exit, '.' empty
     float SpawnX, SpawnY;
 };
+//Da struct law aayzen n create ay button
+struct Button {
+    string label;
+    float X, Y, Width, Height;
+};
 
 //=======GLOBAL VARIABLES=========
-PlayerRecord players[MAX_PLAYERS];
-int playerCount = 0;
+
+//el score beythsb 100 lel strawberry , -50 lel death
+PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2},
+                                    {"ahmed", 200, 2, 0, 3},
+                                    {"yassin", 150, 2, 1, 2},
+                                    {"mohamed", 150, 3, 3, 1},
+                                    {"abdullah", 100, 2, 2, 1},
+                                 };
+int playerCount = 5;
 int strawberryCount = 0;
 int crystalCount = 0;
 RoomMap rooms[NUM_ROOMS];
@@ -70,6 +83,22 @@ int currentRoom = 0;
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+//omar variables for menu and leaderboard
+string state = "menu";    
+Font font;
+Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
+const float ICON_SIZE = 28;
+string typedName = "";      // el esm elly el player bykteb fih
+string nameMessage = "";    // error message ta7t el box (masalan "Name can't be empty")
+int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
+const int MAX_NAME_LENGTH = 12;
+
+// buttons el screen elly btzhar law el esm mawgood fel leaderboard
+Button btnOverwrite  = {"Overwrite",   274, 250, 220, 50};
+Button btnChangeName = {"Change Name", 274, 320, 220, 50};  
+Button btnStart       = {"Start Game",  274, 190, 220, 50};
+Button btnLeaderboard = {"Leaderboard", 274, 260, 220, 50};
+Button btnExit        = {"Exit",        274, 330, 220, 50};
 Texture atlasTexture ;
 Sprite tileSprite ; 
 //=======ANIMATION=========
@@ -129,9 +158,26 @@ void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
+//functions gdeeda omar 3ashan el menu w el leaderboard
+bool loadFont();
+bool isMouseOver(const Button& b, RenderWindow& window);
+void drawButton(RenderWindow& window, const Button& b);
+void drawTextCentered(RenderWindow& window, const string& s, float y, int size, Color color);
+void mainMenu(RenderWindow& window);
+void drawNameEntry(RenderWindow& window);
+void drawLeaderboard(RenderWindow& window);
+int findPlayer(const string& name);
+void takeTheName(const Event& event);
+void submitName();
+void drawNameExists(RenderWindow& window);
+void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color);
+bool loadIcons();
+void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
+void drawLeaderboard(RenderWindow& window);
+
 void updateAnimation(float dt) ;
 int main() {
-    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
+    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
     initRooms();
     initObjects();
@@ -144,6 +190,15 @@ int main() {
         cin.get();
         return 1;
     }
+  
+    if (!loadFont()) {
+        cin.get();
+        return 1;
+    }
+    if (!loadIcons()) {
+        cin.get();
+        return 1;
+    }
 
     loadRoom(0);
 
@@ -152,23 +207,75 @@ int main() {
     while (window.isOpen()) {
         float dt = clock.restart().asSeconds();
         if (dt > 0.05f) dt = 0.05f;
+
         Event event;
         while (window.pollEvent(event))
         {
             if (event.type == Event::Closed) window.close();
-        }
-        
-        updateMovement(dt);
-        updateAnimation(dt);
-        handleSpringsAndCrystals();
-        handleHazardsStrawberriesAndExit();
 
+            bool leftClick = event.type == Event::MouseButtonPressed &&
+                             event.mouseButton.button == Mouse::Left;
+
+            // Esc goes back to the menu
+            if (event.type == Event::KeyPressed && event.key.code == Keyboard::Escape) {
+                if (state != "menu") state = "menu";
+            }
+            // click on a menu button
+            else if (state == "menu" && leftClick) {
+                if (isMouseOver(btnStart, window)) {
+                    typedName = "";        // kol mara nebda2 b box fadya
+                    nameMessage = "";
+                    state = "name_entry";
+                }
+                else if (isMouseOver(btnLeaderboard, window)) {
+                    state = "leaderboard";
+                }
+                else if (isMouseOver(btnExit, window)) {
+                    window.close();
+                }
+            }
+            // typing the name (Enter = submit)
+            else if (state == "name_entry") {
+                takeTheName(event);
+            }
+            // el esm mawgood: overwrite / continue / change name
+            else if (state == "name_exists" && leftClick) {
+                if (isMouseOver(btnOverwrite, window)) {
+                    players[currentPlayer].BestScore = 0;
+                    players[currentPlayer].StrawberriesCollected = 0;
+                    players[currentPlayer].TotalDeaths = 0;
+                    players[currentPlayer].RoomsCleared = 0;
+                    startNewGame();
+                    state = "playing";
+                }
+                else if (isMouseOver(btnChangeName, window)) {
+                    currentPlayer = -1;
+                    nameMessage = "";
+                    state = "name_entry";
+                }
+            }
+        }   // <-- the event loop ends HERE
+
+        // game logic runs only while playing
+        if (state == "playing") {
+            updateMovement(dt);
+            updateAnimation(dt);
+            handleSpringsAndCrystals();
+            handleHazardsStrawberriesAndExit();
+        }
+
+        // draw the active screen
         window.clear(Color(30, 30, 60));
-        rendering(window);
+        if (state == "menu")             mainMenu(window);
+        else if (state == "name_entry")  drawNameEntry(window);
+        else if (state == "name_exists") drawNameExists(window);
+        else if (state == "leaderboard") drawLeaderboard(window);
+        else if (state == "playing")     rendering(window);
         window.display();
-    }
+    }   
+
     return 0;
-}
+}   
 
 bool loadMadelineImages() {
     redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
@@ -473,7 +580,9 @@ void handleHazardsStrawberriesAndExit(){
     for (int i = 0; i < strawberryCount; i++) {
         if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
             strawberries[i].IsCollected = true;
+            players[currentPlayer].StrawberriesCollected += 1;
             madeline.Score += strawberries[i].PointsValue;
+            players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
     }
     //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
@@ -595,4 +704,240 @@ void handleVerticalCollisions() {
             madeline.VelocityY = 0;
         }
     }
+}
+
+bool loadFont() {
+    if (!font.loadFromFile("../assets/font.ttf")) {
+        cout << "Failed to load font.ttf\n";
+        return false;
+    }
+    return true;
+}
+
+bool isMouseOver(const Button& b, RenderWindow& window) {
+    Vector2i mouse = Mouse::getPosition(window);
+    return mouse.x >= b.X && mouse.x <= b.X + b.Width &&
+           mouse.y >= b.Y && mouse.y <= b.Y + b.Height;
+}
+
+void drawButton(RenderWindow& window, const Button& b) {
+    bool hover = isMouseOver(b, window);
+
+    RectangleShape box(Vector2f(b.Width, b.Height));
+    box.setPosition(b.X, b.Y);
+    if (hover) {
+        box.setFillColor(Color(45, 239, 29));
+        box.setOutlineColor(Color(45, 239, 29));
+    } 
+
+    else {
+        box.setFillColor(Color(234, 239, 29));
+        box.setOutlineColor(Color(234, 239, 29));
+    }
+
+    box.setOutlineThickness(3);
+    window.draw(box);
+
+    Text text(b.label, font, 15);
+    text.setFillColor(Color::Black);
+    FloatRect bounds = text.getLocalBounds();
+    text.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
+    text.setPosition(b.X + b.Width / 2.f, b.Y + b.Height / 2.f);
+    window.draw(text);
+}
+
+void drawTextCentered(RenderWindow& window, const string& s, float y, int size, Color color) {
+    Text t(s, font, size);
+    t.setFillColor(color);
+    FloatRect b = t.getLocalBounds();
+    t.setOrigin(b.left + b.width / 2.f, 0);
+    t.setPosition(COLS * TILE / 2.f, y);
+    window.draw(t);
+}
+
+void mainMenu(RenderWindow& window) {
+    drawTextCentered(window, "CELESTE", 60, 64, Color(255, 220, 120));
+    drawButton(window, btnStart);
+    drawButton(window, btnLeaderboard);
+    drawButton(window, btnExit);
+}
+
+int findPlayer(const string& name) {
+    for (int i = 0; i < playerCount; i++) {
+        if (players[i].Name == name) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void submitName() {
+    if (typedName == "") {
+        nameMessage = "Name can't be empty";
+        return;
+    }
+    for (int i = 0; i < typedName.size(); i++) {
+        if (typedName[i] >= 'A' && typedName[i] <= 'Z') {
+            typedName[i] = typedName[i] + 32; // convert to lowercase
+        }
+    }
+
+    int index = findPlayer(typedName);
+    if (index != -1) {
+        currentPlayer = index;
+        state = "name_exists";
+        return;
+    }
+    if (playerCount >= MAX_PLAYERS) {
+        nameMessage = "Leaderboard is full";
+        return;
+    }
+
+    players[playerCount].Name = typedName;
+    players[playerCount].BestScore = 0;
+    players[playerCount].StrawberriesCollected = 0;
+    players[playerCount].TotalDeaths = 0;
+    players[playerCount].RoomsCleared = 0;
+    currentPlayer = playerCount;
+    playerCount++;
+
+    startNewGame();
+    state = "playing";
+}
+
+void takeTheName(const Event& event) {
+    if (event.type == Event::TextEntered) {
+        if (event.text.unicode > 126) return;
+        char letter = event.text.unicode;
+
+        if (letter == '\b') {                          // '\b' = Backspace (nafs 8)
+            if (typedName.size() > 0) {
+                typedName = typedName.substr(0, typedName.size() - 1);
+            }
+        }
+        else if (letter >= ' ' && letter <= '~' && typedName.size() < MAX_NAME_LENGTH) {
+            // ' ' (space) = 32  w  '~' = 126
+            typedName += letter;
+        }
+        nameMessage = "";
+    }
+    else if (event.type == Event::KeyPressed && event.key.code == Keyboard::Enter) {
+        submitName();
+    }
+}
+
+void drawNameEntry(RenderWindow& window) {
+    drawTextCentered(window, "Enter your name", 120, 36, Color::White);
+
+    RectangleShape box(Vector2f(320, 50));
+    box.setPosition((COLS * TILE - 320) / 2.f, 190);
+    box.setFillColor(Color(20, 20, 40));
+    box.setOutlineColor(Color(234, 239, 29));
+    box.setOutlineThickness(3);
+    window.draw(box);
+
+    drawTextCentered(window, typedName + "_", 200, 26, Color::White);
+
+    if (nameMessage != "") {
+        drawTextCentered(window, nameMessage, 255, 18, Color(255, 90, 90));
+    }
+
+    drawTextCentered(window, "Enter = start    Esc = back", 320, 18, Color(150, 160, 200));
+}
+
+void drawNameExists(RenderWindow& window) {
+    drawTextCentered(window, "\"" + typedName + "\" is already on the leaderboard", 70, 12, Color::White);
+
+    string oldStats = "Best score: " + to_string(players[currentPlayer].BestScore) +
+                      "    Strawberries: " + to_string(players[currentPlayer].StrawberriesCollected) +
+                      "    Deaths: " + to_string(players[currentPlayer].TotalDeaths);
+    drawTextCentered(window, oldStats, 130, 12, Color(255, 220, 120));
+
+    drawButton(window, btnOverwrite);
+    drawButton(window, btnChangeName);
+
+    drawTextCentered(window, "Esc = back to menu", 430, 12, Color(150, 160, 200));
+}
+
+
+bool loadIcons() {
+    if (!iconBest.loadFromFile("../assets/icon_best.png")) {
+        cout << "Failed to load icon_best.png\n";
+        return false;
+    }
+    if (!iconStrawberry.loadFromFile("../assets/icon_strawberry.png")) {
+        cout << "Failed to load icon_strawberry.png\n";
+        return false;
+    }
+    if (!iconDeaths.loadFromFile("../assets/icon_deaths.png")) {
+        cout << "Failed to load icon_deaths.png\n";
+        return false;
+    }
+    if (!iconRooms.loadFromFile("../assets/icon_rooms.png")) {
+        cout << "Failed to load icon_rooms.png\n";
+        return false;
+    }
+    return true;
+}
+
+// btersem icon b 7agm ICON_SIZE fel makan (x, y)
+void drawIcon(RenderWindow& window, Texture& texture, float x, float y) {
+    Sprite icon(texture);
+    float scale = ICON_SIZE / texture.getSize().x;
+    icon.setScale(scale, scale);
+    icon.setPosition(x, y);
+    window.draw(icon);
+}
+
+// zay drawText bas enta elly bt7aded el x (mesh centered)
+void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color) {
+    Text t(s, font, size);
+    t.setFillColor(color);
+    t.setPosition(x, y);
+    window.draw(t);
+}
+
+void drawLeaderboard(RenderWindow& window) {
+    drawTextCentered(window, "LEADERBOARD", 30, 40, Color(255, 220, 120));
+
+    // array feeh el indexes: 0, 1, 2, ...
+    int order[MAX_PLAYERS];
+    for (int i = 0; i < playerCount; i++) {
+        order[i] = i;
+    }
+
+    // bubble sort lel indexes 3ala 7asab el BestScore (el akbar el awel)
+    for (int i = 0; i < playerCount - 1; i++) {
+        for (int j = 0; j < playerCount - 1 - i; j++) {
+            if (players[order[j]].BestScore < players[order[j + 1]].BestScore) {
+                int temp = order[j];
+                order[j] = order[j + 1];
+                order[j + 1] = temp;
+            }
+        }
+    }
+
+    // el header: "#" w "Name" kalam, w el ba2y icons
+    Color headerColor(150, 160, 200);
+    drawTextAt(window, "#",    60,  95, 18, headerColor);
+    drawTextAt(window, "Name", 110, 95, 18, headerColor);
+    drawIcon(window, iconBest,       330, 90);
+    drawIcon(window, iconStrawberry, 440, 90);
+    drawIcon(window, iconDeaths,     550, 90);
+    drawIcon(window, iconRooms,      660, 90);
+
+    // kol player f satr
+    for (int i = 0; i < playerCount; i++) {
+        int p = order[i];
+        float y = 130 + i * 29;
+
+        drawTextAt(window, to_string(i + 1),                            60,  y, 20, Color::White);
+        drawTextAt(window, players[p].Name,                             110, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].BestScore),             330, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].StrawberriesCollected), 440, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].TotalDeaths),           550, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].RoomsCleared),          660, y, 20, Color::White);
+    }
+
+    drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
 }
