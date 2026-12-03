@@ -70,8 +70,21 @@ int currentRoom = 0;
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
-Texture atlasTexture;
-Sprite tileSprite;
+Texture atlasTexture ;
+Sprite tileSprite ; 
+//=======ANIMATION=========
+const int RUN_FRAMES = 12;
+int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
+int runW[RUN_FRAMES] = { 15,  15,  15,  15,  15,  15,  15,  16,  15,  15,  15,  15};
+const int IDLE_X = 114;
+const int IDLE_W = 13;
+const int FRAME_TOP = 1;
+const int FRAME_H = 18;
+const float FRAME_TIME = 0.08f;   // seconds per frame
+
+bool isRunning = false;
+int animFrame = 0;
+float animTimer = 0.f;
 //=======RocksSprites========
 IntRect rockTiles[16] = {
     IntRect(48, 0,8,8),  //  0 alone
@@ -114,7 +127,7 @@ void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
-
+void updateAnimation(float dt) ;
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
     window.setFramerateLimit(60);
@@ -144,7 +157,7 @@ int main() {
         }
         
         updateMovement(dt);
-
+        updateAnimation(dt);
         handleSpringsAndCrystals();
         handleHazardsStrawberriesAndExit();
 
@@ -156,11 +169,11 @@ int main() {
 }
 
 bool loadMadelineImages() {
-    redTexture.loadFromFile("../assets/madeline_red.png");
+    redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
     blueTexture.loadFromFile("../assets/madeline_blue.png");
 
-    if (!redTexture.loadFromFile("../assets/madeline_red.png")) {
-        cout << "Failed to load madeline_red.png\n";
+    if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
+        cout << "Failed to load TEXTURE_ATLAS.png\n";
         return false;
     }
 
@@ -347,10 +360,23 @@ void rendering(RenderWindow& window){
         window.draw(gem);
     }
 
-    setMadelineColor(madeline.IsDashing);
-    madelineSprite.setPosition(madeline.X, madeline.Y);
+   IntRect rect;
+if (madeline.IsDashing) {
+    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
+    rect = madelineSprite.getTextureRect();
+} else {
+    madelineSprite.setTexture(redTexture);
+    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+    madelineSprite.setTextureRect(rect);
+}
 
-    window.draw(madelineSprite);
+float scale = static_cast<float>(TILE) / rect.height;
+madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
+madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
+madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
+
+window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
@@ -450,6 +476,28 @@ void respawnPlayer(int roomID){
 
     madeline.CanDash = true;
     madeline.IsDashing = false;
+}
+
+
+void updateAnimation(float dt) {
+    if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
+    if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
+
+    bool nowRunning = (madeline.VelocityX != 0);
+    if (nowRunning != isRunning) {      // switched between idle and running
+        isRunning = nowRunning;
+        animFrame = 0;
+        animTimer = 0.f;
+    }
+
+    if (isRunning) {
+        animTimer += dt;
+        if (animTimer >= FRAME_TIME) {
+            animTimer -= FRAME_TIME;
+            animFrame++;
+            if (animFrame >= RUN_FRAMES) animFrame = 0;
+        }
+    }
 }
 
 void checkIsOnGround(bool& x) {
