@@ -128,7 +128,7 @@ int main() {
         }
         
         updateMovement(dt);
-
+        updateAnimation(dt);
         handleSpringsAndCrystals();
         handleHazardsStrawberriesAndExit();
 
@@ -302,10 +302,23 @@ void rendering(RenderWindow& window){
         window.draw(gem);
     }
 
-    setMadelineColor(madeline.IsDashing);
-    madelineSprite.setPosition(madeline.X, madeline.Y);
+   IntRect rect;
+if (madeline.IsDashing) {
+    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
+    rect = madelineSprite.getTextureRect();
+} else {
+    madelineSprite.setTexture(redTexture);
+    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+    madelineSprite.setTextureRect(rect);
+}
 
-    window.draw(madelineSprite);
+float scale = static_cast<float>(TILE) / rect.height;
+madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
+madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
+madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
+
+window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
