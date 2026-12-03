@@ -14,7 +14,8 @@ const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6;   
+const int MAX_CRYSTALS = 6;  
+ 
 
 // ---- Structs (fields as in the PDF) ----
 struct PlayerRecord {
@@ -56,10 +57,22 @@ struct RoomMap {
     char Grid[ROWS][COLS];      // '#' rock, '^' spikes, 'S' spring,'P' spawn, 'E' exit, '.' empty
     float SpawnX, SpawnY;
 };
+//Da struct law aayzen n create ay button
+struct Button {
+    string label;
+    float X, Y, Width, Height;
+};
 
 //=======GLOBAL VARIABLES=========
-PlayerRecord players[MAX_PLAYERS];
-int playerCount = 0;
+
+//el score beythsb 100 lel strawberry , -50 lel death
+PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2},
+                                    {"ahmed", 200, 2, 0, 3},
+                                    {"yassin", 150, 2, 1, 2},
+                                    {"mohamed", 150, 3, 3, 1},
+                                    {"abdullah", 100, 2, 2, 1},
+                                 };
+int playerCount = 5;
 int strawberryCount = 0;
 int crystalCount = 0;
 RoomMap rooms[NUM_ROOMS];
@@ -70,12 +83,63 @@ int currentRoom = 0;
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+//omar variables for menu and leaderboard
+string state = "menu";    
+Font font;
+Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
+const float ICON_SIZE = 28;
+string typedName = "";      // el esm elly el player bykteb fih
+string nameMessage = "";    // error message ta7t el box (masalan "Name can't be empty")
+int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
+const int MAX_NAME_LENGTH = 12;
+
+// buttons el screen elly btzhar law el esm mawgood fel leaderboard
+Button btnOverwrite  = {"Overwrite",   274, 250, 220, 50};
+Button btnChangeName = {"Change Name", 274, 320, 220, 50};  
+Button btnStart       = {"Start Game",  274, 190, 220, 50};
+Button btnLeaderboard = {"Leaderboard", 274, 260, 220, 50};
+Button btnExit        = {"Exit",        274, 330, 220, 50};
+Texture atlasTexture ;
+Sprite tileSprite ; 
+//=======ANIMATION=========
+const int RUN_FRAMES = 12;
+int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
+int runW[RUN_FRAMES] = { 15,  15,  15,  15,  15,  15,  15,  16,  15,  15,  15,  15};
+const int IDLE_X = 114;
+const int IDLE_W = 13;
+const int FRAME_TOP = 1;
+const int FRAME_H = 18;
+const float FRAME_TIME = 0.08f;   // seconds per frame
+
+bool isRunning = false;
+int animFrame = 0;
+float animTimer = 0.f;
+//=======RocksSprites========
+IntRect rockTiles[16] = {
+    IntRect(48, 0,8,8),  //  0 alone
+    IntRect(56, 0,8,8),  //  1 up               (bottom of a pillar)
+    IntRect(48,16,8,8),  //  2 down             (top of a pillar)
+    IntRect(56,16,8,8),  //  3 up+down          (middle of a pillar)
+    IntRect(64, 0,8,8),  //  4 left             (right end of a platform)
+    IntRect(72, 0,8,8),  //  5 up+left          (bottom-right corner)
+    IntRect(64,16,8,8),  //  6 down+left        (top-right corner)
+    IntRect(72,16,8,8),  //  7 up+down+left     (room's RIGHT wall)
+    IntRect(48, 8,8,8),  //  8 right            (left end of a platform)
+    IntRect(56, 8,8,8),  //  9 up+right         (bottom-left corner)
+    IntRect(48,24,8,8),  // 10 down+right       (top-left corner)
+    IntRect(56,24,8,8),  // 11 up+down+right    (room's LEFT wall)
+    IntRect(64, 8,8,8),  // 12 left+right       (middle of a platform)
+    IntRect(72, 8,8,8),  // 13 up+left+right    (roof underside)
+    IntRect(64,24,8,8),  // 14 down+left+right  (snowy floor top)
+    IntRect(72,24,8,8)   // 15 all four         (inside the rock)
+};
 
 //=======FUNCTIONS=========
 bool loadMadelineImages();
+bool loadTileAtlas();
 void setMadelineColor(bool isBlue);
 void initRooms();
-void checkIsOnGround(bool& x);
+void checkIsOnGround();
 void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
@@ -83,29 +147,61 @@ void rendering(RenderWindow& window);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
 char getTileAt(int x, int y);
+bool isRockAt(int r, int c);
 bool touches(float x, float y);
 bool isSolid(int x, int y);
 bool isoutofbounds();
 bool touchingspikes();
 void updateMovement(float dt);
+void handleWallCollisions();
+void handleVerticalCollisions();
 void handleDash();
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
 void updateRanking(const string& name);
+//functions gdeeda omar 3ashan el menu w el leaderboard
+bool loadFont();
+bool isMouseOver(const Button& b, RenderWindow& window);
+void drawButton(RenderWindow& window, const Button& b);
+void drawTextCentered(RenderWindow& window, const string& s, float y, int size, Color color);
+void mainMenu(RenderWindow& window);
+void drawNameEntry(RenderWindow& window);
+void drawLeaderboard(RenderWindow& window);
+int findPlayer(const string& name);
+void takeTheName(const Event& event);
+void submitName();
+void drawNameExists(RenderWindow& window);
+void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color);
+bool loadIcons();
+void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
+void drawLeaderboard(RenderWindow& window);
 
-//=======SPIKES========
-
-
+void updateAnimation(float dt) ;
 int main() {
-    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste"); 
+    RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
     initRooms();
     initObjects();
-    if (!loadMadelineImages()) {
+
+    if (!loadMadelineImages()){
         cin.get();
-        return 1; // aashan law fe error fl uploading y'fl el program
+        return 1;
     }
+    if (!loadTileAtlas()) {
+        cin.get();
+        return 1;
+    }
+  
+    if (!loadFont()) {
+        cin.get();
+        return 1;
+    }
+    if (!loadIcons()) {
+        cin.get();
+        return 1;
+    }
+
     loadRoom(0);
 
     Clock clock;
@@ -113,30 +209,82 @@ int main() {
     while (window.isOpen()) {
         float dt = clock.restart().asSeconds();
         if (dt > 0.05f) dt = 0.05f;
+
         Event event;
         while (window.pollEvent(event))
         {
             if (event.type == Event::Closed) window.close();
+
+            bool leftClick = event.type == Event::MouseButtonPressed &&
+                             event.mouseButton.button == Mouse::Left;
+
+            // Esc goes back to the menu
+            if (event.type == Event::KeyPressed && event.key.code == Keyboard::Escape) {
+                if (state != "menu") state = "menu";
+            }
+            // click on a menu button
+            else if (state == "menu" && leftClick) {
+                if (isMouseOver(btnStart, window)) {
+                    typedName = "";        // kol mara nebda2 b box fadya
+                    nameMessage = "";
+                    state = "name_entry";
+                }
+                else if (isMouseOver(btnLeaderboard, window)) {
+                    state = "leaderboard";
+                }
+                else if (isMouseOver(btnExit, window)) {
+                    window.close();
+                }
+            }
+            // typing the name (Enter = submit)
+            else if (state == "name_entry") {
+                takeTheName(event);
+            }
+            // el esm mawgood: overwrite / continue / change name
+            else if (state == "name_exists" && leftClick) {
+                if (isMouseOver(btnOverwrite, window)) {
+                    players[currentPlayer].BestScore = 0;
+                    players[currentPlayer].StrawberriesCollected = 0;
+                    players[currentPlayer].TotalDeaths = 0;
+                    players[currentPlayer].RoomsCleared = 0;
+                    startNewGame();
+                    state = "playing";
+                }
+                else if (isMouseOver(btnChangeName, window)) {
+                    currentPlayer = -1;
+                    nameMessage = "";
+                    state = "name_entry";
+                }
+            }
+        }   // <-- the event loop ends HERE
+
+        // game logic runs only while playing
+        if (state == "playing") {
+            updateMovement(dt);
+            updateAnimation(dt);
+            handleSpringsAndCrystals();
+            handleHazardsStrawberriesAndExit();
         }
-        
-        updateMovement(dt);
 
-        handleSpringsAndCrystals();
-        handleHazardsStrawberriesAndExit();
-
+        // draw the active screen
         window.clear(Color(30, 30, 60));
-        rendering(window);
+        if (state == "menu")             mainMenu(window);
+        else if (state == "name_entry")  drawNameEntry(window);
+        else if (state == "name_exists") drawNameExists(window);
+        else if (state == "leaderboard") drawLeaderboard(window);
+        else if (state == "playing")     rendering(window);
         window.display();
-    }
+    }   
+
     return 0;
-}
+}   
 
 bool loadMadelineImages() {
-    redTexture.loadFromFile("../assets/madeline_red.png");
+    redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
     blueTexture.loadFromFile("../assets/madeline_blue.png");
 
-    if (!redTexture.loadFromFile("../assets/madeline_red.png")) {
-        cout << "Failed to load madeline_red.png\n";
+    if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
+        cout << "Failed to load TEXTURE_ATLAS.png\n";
         return false;
     }
 
@@ -149,6 +297,15 @@ bool loadMadelineImages() {
 
     float scale = static_cast<float>(TILE) / redTexture.getSize().y;
     madelineSprite.setScale(scale, scale);
+    return true;
+}
+bool loadTileAtlas() {
+    if (!atlasTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
+        cout << "Failed to load TEXTURE_ATLAS.png\n";
+        return false;
+    }
+    tileSprite.setTexture(atlasTexture);
+    tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
     return true;
 }
 
@@ -222,6 +379,10 @@ void initObjects() {
 }
 
 void startNewGame(){
+    //reset el strawberries collected
+    for (int i = 0; i < strawberryCount; i++) {
+        strawberries[i].IsCollected = false;
+    }
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
@@ -240,7 +401,7 @@ void loadRoom (int roomID) {
     madeline.FacingDirX = 1; 
     madeline.FacingDirY = 0;
     //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
-    //madeline.Score = 0; momken yerga3 law 3ayzeen score per room
+    madeline.Score = 0; //per room
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
@@ -252,8 +413,25 @@ void rendering(RenderWindow& window){
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
             if (currentTileChar == '#') {
-                tile.setFillColor(Color(100, 100, 100)); // rock
-            } 
+                int index = 0;
+                if (isRockAt(r - 1, c)) index += 1;   // up
+                if (isRockAt(r + 1, c)) index += 2;   // down
+                if (isRockAt(r, c - 1)) index += 4;   // left
+                if (isRockAt(r, c + 1)) index += 8;   // right
+                tileSprite.setTextureRect(rockTiles[index]);
+
+                // inner corners: replace the tile picked above when a diagonal is empty
+                if (index == 15) {
+                    if      (!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(48,32,8,8));
+                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(56,32,8,8));
+                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(64,32,8,8));
+                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(72,32,8,8));
+                }
+
+                tileSprite.setPosition(c * TILE, r * TILE);
+                window.draw(tileSprite);
+                continue;
+            }
             else if (currentTileChar == '^') {
                 tile.setFillColor(Color(255, 0, 0)); // spikes
             } 
@@ -297,17 +475,33 @@ void rendering(RenderWindow& window){
         window.draw(gem);
     }
 
-    setMadelineColor(madeline.IsDashing);
-    madelineSprite.setPosition(madeline.X, madeline.Y);
+   IntRect rect;
+if (madeline.IsDashing) {
+    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
+    rect = madelineSprite.getTextureRect();
+} else {
+    madelineSprite.setTexture(redTexture);
+    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+    madelineSprite.setTextureRect(rect);
+}
 
-    window.draw(madelineSprite);
+float scale = static_cast<float>(TILE) / rect.height;
+madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
+madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
+madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
+
+window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
     char currentTileChar = rooms[currentRoom].Grid[x][y];
     return currentTileChar;
 }
-
+bool isRockAt(int r, int c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
+    return getTileAt(r, c) == '#';
+}
 // 3amalt changes baseeta 3lshan el collision yb2a 3ala asas el size bta3 madeline msh 3ala asas el tile size
 bool touches(float x, float y) {
     return madeline.X < x + TILE && madeline.X + madeline.width > x &&
@@ -346,10 +540,10 @@ bool isSolid(int x, int y){
 }
 
 void updateMovement(float dt) {
-    const float gravity = 000; //test m5aleeha zero l7ad ma ne3mel el collision
+    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
     madeline.VelocityX = 0;
-    checkIsOnGround(madeline.IsOnGround);
+    checkIsOnGround();
     
     //Reading Input
 
@@ -362,18 +556,33 @@ void updateMovement(float dt) {
     }
 
     if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -400;
+        madeline.VelocityY = -435;
     }
     
     madeline.VelocityY += gravity * dt;
     
+    // Updating the X position after taking user's input
+
     madeline.X += madeline.VelocityX * dt;
+
+    // Checking if the X position collides with anything and handling it
+
+    handleWallCollisions();
+
+    // Updating the Y position after taking user's input
+
     madeline.Y += madeline.VelocityY * dt;
 
-    checkIsOnGround(madeline.IsOnGround);
+    // Checking if madeline is on ground and if the Y position collides with anything and handling it
 
+    checkIsOnGround();
+    handleVerticalCollisions();
     
+    // Updating madeline.IsOnGround after the last position in this frame
+
+    checkIsOnGround();
 }
+
 
 void handleSpringsAndCrystals(){
     //handle Crystals
@@ -401,7 +610,9 @@ void handleHazardsStrawberriesAndExit(){
     for (int i = 0; i < strawberryCount; i++) {
         if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
             strawberries[i].IsCollected = true;
+            players[currentPlayer].StrawberriesCollected += 1;
             madeline.Score += strawberries[i].PointsValue;
+            players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
 
      }
@@ -432,7 +643,29 @@ void respawnPlayer(int roomID){
     madeline.IsDashing = false;
 }
 
-void checkIsOnGround(bool& x) {
+
+void updateAnimation(float dt) {
+    if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
+    if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
+
+    bool nowRunning = (madeline.VelocityX != 0);
+    if (nowRunning != isRunning) {      // switched between idle and running
+        isRunning = nowRunning;
+        animFrame = 0;
+        animTimer = 0.f;
+    }
+
+    if (isRunning) {
+        animTimer += dt;
+        if (animTimer >= FRAME_TIME) {
+            animTimer -= FRAME_TIME;
+            animFrame++;
+            if (animFrame >= RUN_FRAMES) animFrame = 0;
+        }
+    }
+}
+
+void checkIsOnGround() {
     // Getting all the variables we need to check if she is grounded or not
 
     float bottom = madeline.Y + madeline.height;
@@ -444,9 +677,306 @@ void checkIsOnGround(bool& x) {
 
     if (row < 0 || row >= ROWS || leftCol < 0 || leftCol >= COLS 
         || rightCol < 0 || rightCol >= COLS || isSolid(row, leftCol) || isSolid(row, rightCol)) {
-        x = true;
+        madeline.IsOnGround = true;
     }
     else {
-        x = false;
+        madeline.IsOnGround = false;
     }
+}
+
+void handleWallCollisions() {
+
+    // Handling right wall collisions (Vx > 0)
+
+    if(madeline.VelocityX > 0) {
+        int Col = (madeline.X + madeline.width) / TILE;
+
+        int topRow = madeline.Y / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if(isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.X = Col * TILE - madeline.width;
+            madeline.VelocityX = 0;
+        }
+    }
+
+
+    // Handling left wall collisions (Vx < 0)
+
+    else if (madeline.VelocityX < 0) {
+        int Col = madeline.X / TILE;
+        
+        int topRow = madeline.Y / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.X = (Col + 1) * TILE;
+            madeline.VelocityX = 0;
+        }
+
+    }
+}
+
+
+void handleVerticalCollisions() {
+    // Handling Ground Collisions
+
+    if (madeline.IsOnGround && madeline.VelocityY > 0) {
+        int row = (madeline.Y + madeline.height) / TILE;
+        float tileTop = row * TILE;
+
+        madeline.Y = tileTop - madeline.height;
+        madeline.VelocityY = 0;
+    }
+    
+    // Handling Ceiling Collisions
+
+    if (madeline.VelocityY < 0) {
+        int row = madeline.Y / TILE;
+        int leftCol = madeline.X / TILE;
+        int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+        if (isSolid(row, leftCol) || isSolid(row, rightCol)) {
+            float tileBottom = (row + 1) * TILE;
+
+            madeline.Y = tileBottom;
+            madeline.VelocityY = 0;
+        }
+    }
+}
+
+bool loadFont() {
+    if (!font.loadFromFile("../assets/font.ttf")) {
+        cout << "Failed to load font.ttf\n";
+        return false;
+    }
+    return true;
+}
+
+bool isMouseOver(const Button& b, RenderWindow& window) {
+    Vector2i mouse = Mouse::getPosition(window);
+    return mouse.x >= b.X && mouse.x <= b.X + b.Width &&
+           mouse.y >= b.Y && mouse.y <= b.Y + b.Height;
+}
+
+void drawButton(RenderWindow& window, const Button& b) {
+    bool hover = isMouseOver(b, window);
+
+    RectangleShape box(Vector2f(b.Width, b.Height));
+    box.setPosition(b.X, b.Y);
+    if (hover) {
+        box.setFillColor(Color(45, 239, 29));
+        box.setOutlineColor(Color(45, 239, 29));
+    } 
+
+    else {
+        box.setFillColor(Color(234, 239, 29));
+        box.setOutlineColor(Color(234, 239, 29));
+    }
+
+    box.setOutlineThickness(3);
+    window.draw(box);
+
+    Text text(b.label, font, 15);
+    text.setFillColor(Color::Black);
+    FloatRect bounds = text.getLocalBounds();
+    text.setOrigin(bounds.left + bounds.width / 2.f, bounds.top + bounds.height / 2.f);
+    text.setPosition(b.X + b.Width / 2.f, b.Y + b.Height / 2.f);
+    window.draw(text);
+}
+
+void drawTextCentered(RenderWindow& window, const string& s, float y, int size, Color color) {
+    Text t(s, font, size);
+    t.setFillColor(color);
+    FloatRect b = t.getLocalBounds();
+    t.setOrigin(b.left + b.width / 2.f, 0);
+    t.setPosition(COLS * TILE / 2.f, y);
+    window.draw(t);
+}
+
+void mainMenu(RenderWindow& window) {
+    drawTextCentered(window, "CELESTE", 60, 64, Color(255, 220, 120));
+    drawButton(window, btnStart);
+    drawButton(window, btnLeaderboard);
+    drawButton(window, btnExit);
+}
+
+int findPlayer(const string& name) {
+    for (int i = 0; i < playerCount; i++) {
+        if (players[i].Name == name) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void submitName() {
+    if (typedName == "") {
+        nameMessage = "Name can't be empty";
+        return;
+    }
+    for (int i = 0; i < typedName.size(); i++) {
+        if (typedName[i] >= 'A' && typedName[i] <= 'Z') {
+            typedName[i] = typedName[i] + 32; // convert to lowercase
+        }
+    }
+
+    int index = findPlayer(typedName);
+    if (index != -1) {
+        currentPlayer = index;
+        state = "name_exists";
+        return;
+    }
+    if (playerCount >= MAX_PLAYERS) {
+        nameMessage = "Leaderboard is full";
+        return;
+    }
+
+    players[playerCount].Name = typedName;
+    players[playerCount].BestScore = 0;
+    players[playerCount].StrawberriesCollected = 0;
+    players[playerCount].TotalDeaths = 0;
+    players[playerCount].RoomsCleared = 0;
+    currentPlayer = playerCount;
+    playerCount++;
+
+    startNewGame();
+    state = "playing";
+}
+
+void takeTheName(const Event& event) {
+    if (event.type == Event::TextEntered) {
+        if (event.text.unicode > 126) return;
+        char letter = event.text.unicode;
+
+        if (letter == '\b') {                          // '\b' = Backspace (nafs 8)
+            if (typedName.size() > 0) {
+                typedName = typedName.substr(0, typedName.size() - 1);
+            }
+        }
+        else if (letter >= ' ' && letter <= '~' && typedName.size() < MAX_NAME_LENGTH) {
+            // ' ' (space) = 32  w  '~' = 126
+            typedName += letter;
+        }
+        nameMessage = "";
+    }
+    else if (event.type == Event::KeyPressed && event.key.code == Keyboard::Enter) {
+        submitName();
+    }
+}
+
+void drawNameEntry(RenderWindow& window) {
+    drawTextCentered(window, "Enter your name", 120, 36, Color::White);
+
+    RectangleShape box(Vector2f(320, 50));
+    box.setPosition((COLS * TILE - 320) / 2.f, 190);
+    box.setFillColor(Color(20, 20, 40));
+    box.setOutlineColor(Color(234, 239, 29));
+    box.setOutlineThickness(3);
+    window.draw(box);
+
+    drawTextCentered(window, typedName + "_", 200, 26, Color::White);
+
+    if (nameMessage != "") {
+        drawTextCentered(window, nameMessage, 255, 18, Color(255, 90, 90));
+    }
+
+    drawTextCentered(window, "Enter = start    Esc = back", 320, 18, Color(150, 160, 200));
+}
+
+void drawNameExists(RenderWindow& window) {
+    drawTextCentered(window, "\"" + typedName + "\" is already on the leaderboard", 70, 12, Color::White);
+
+    string oldStats = "Best score: " + to_string(players[currentPlayer].BestScore) +
+                      "    Strawberries: " + to_string(players[currentPlayer].StrawberriesCollected) +
+                      "    Deaths: " + to_string(players[currentPlayer].TotalDeaths);
+    drawTextCentered(window, oldStats, 130, 12, Color(255, 220, 120));
+
+    drawButton(window, btnOverwrite);
+    drawButton(window, btnChangeName);
+
+    drawTextCentered(window, "Esc = back to menu", 430, 12, Color(150, 160, 200));
+}
+
+
+bool loadIcons() {
+    if (!iconBest.loadFromFile("../assets/icon_best.png")) {
+        cout << "Failed to load icon_best.png\n";
+        return false;
+    }
+    if (!iconStrawberry.loadFromFile("../assets/icon_strawberry.png")) {
+        cout << "Failed to load icon_strawberry.png\n";
+        return false;
+    }
+    if (!iconDeaths.loadFromFile("../assets/icon_deaths.png")) {
+        cout << "Failed to load icon_deaths.png\n";
+        return false;
+    }
+    if (!iconRooms.loadFromFile("../assets/icon_rooms.png")) {
+        cout << "Failed to load icon_rooms.png\n";
+        return false;
+    }
+    return true;
+}
+
+// btersem icon b 7agm ICON_SIZE fel makan (x, y)
+void drawIcon(RenderWindow& window, Texture& texture, float x, float y) {
+    Sprite icon(texture);
+    float scale = ICON_SIZE / texture.getSize().x;
+    icon.setScale(scale, scale);
+    icon.setPosition(x, y);
+    window.draw(icon);
+}
+
+// zay drawText bas enta elly bt7aded el x (mesh centered)
+void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color) {
+    Text t(s, font, size);
+    t.setFillColor(color);
+    t.setPosition(x, y);
+    window.draw(t);
+}
+
+void drawLeaderboard(RenderWindow& window) {
+    drawTextCentered(window, "LEADERBOARD", 30, 40, Color(255, 220, 120));
+
+    // array feeh el indexes: 0, 1, 2, ...
+    int order[MAX_PLAYERS];
+    for (int i = 0; i < playerCount; i++) {
+        order[i] = i;
+    }
+
+    // bubble sort lel indexes 3ala 7asab el BestScore (el akbar el awel)
+    for (int i = 0; i < playerCount - 1; i++) {
+        for (int j = 0; j < playerCount - 1 - i; j++) {
+            if (players[order[j]].BestScore < players[order[j + 1]].BestScore) {
+                int temp = order[j];
+                order[j] = order[j + 1];
+                order[j + 1] = temp;
+            }
+        }
+    }
+
+    // el header: "#" w "Name" kalam, w el ba2y icons
+    Color headerColor(150, 160, 200);
+    drawTextAt(window, "#",    60,  95, 18, headerColor);
+    drawTextAt(window, "Name", 110, 95, 18, headerColor);
+    drawIcon(window, iconBest,       330, 90);
+    drawIcon(window, iconStrawberry, 440, 90);
+    drawIcon(window, iconDeaths,     550, 90);
+    drawIcon(window, iconRooms,      660, 90);
+
+    // kol player f satr
+    for (int i = 0; i < playerCount; i++) {
+        int p = order[i];
+        float y = 130 + i * 29;
+
+        drawTextAt(window, to_string(i + 1),                            60,  y, 20, Color::White);
+        drawTextAt(window, players[p].Name,                             110, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].BestScore),             330, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].StrawberriesCollected), 440, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].TotalDeaths),           550, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].RoomsCleared),          660, y, 20, Color::White);
+    }
+
+    drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
 }
