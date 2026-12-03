@@ -335,20 +335,29 @@ void updateMovement(float dt) {
     }
 
     if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -460;
+        madeline.VelocityY = -435;
     }
     
     madeline.VelocityY += gravity * dt;
     
+    // Updating the X position after taking user's input
+
     madeline.X += madeline.VelocityX * dt;
+
+    // Checking if the X position collides with anything and handling it
 
     handleWallCollisions();
 
+    // Updating the Y position after taking user's input
+
     madeline.Y += madeline.VelocityY * dt;
+
+    // Checking if madeline is on ground and if the Y position collides with anything and handling it
 
     checkIsOnGround();
     handleVerticalCollisions();
     
+    // Updating madeline.IsOnGround after the last position in this frame
 
     checkIsOnGround();
 }
