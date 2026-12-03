@@ -317,7 +317,7 @@ bool isSolid(int x, int y){
 }
 
 void updateMovement(float dt) {
-    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision
+    const float gravity = 0; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
     madeline.VelocityX = 0;
     checkIsOnGround(madeline.IsOnGround);
