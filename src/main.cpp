@@ -15,6 +15,7 @@ const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
 const int MAX_CRYSTALS = 6;  
+const int DASH_DURATION = 0.15f; 
  
 
 // ---- Structs (fields as in the PDF) ----
@@ -30,6 +31,7 @@ struct Madeline {
     float X, Y;
     float width, height;
     float VelocityX, VelocityY;
+    float DashDuration;
     int DashTimer;
     int FacingDirX, FacingDirY;
     int DeathCount;
@@ -402,6 +404,7 @@ void loadRoom (int roomID) {
     madeline.FacingDirY = 0;
     //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
     madeline.Score = 0; //per room
+    madeline.DashDuration = 400;
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
@@ -983,9 +986,10 @@ void drawLeaderboard(RenderWindow& window) {
 
 
 void handleDash() {
+    
     if (Keyboard::isKeyPressed(Keyboard::LShift) && madeline.IsOnGround) {
         if (madeline.CanDash == true) {
-            if(madeline.facingDir)
+            
         }
     }
 }
