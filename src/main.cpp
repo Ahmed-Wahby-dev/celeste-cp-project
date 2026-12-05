@@ -69,7 +69,7 @@ struct Button {
 PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2},
                                     {"ahmed", 200, 2, 0, 3},
                                     {"yassin", 150, 2, 1, 2},
-                                    {"mohamed", 150, 3, 3, 1},
+                                    {"tarek", 150, 3, 3, 1},
                                     {"abdullah", 100, 2, 2, 1},
                                  };
 int playerCount = 5;
@@ -979,4 +979,13 @@ void drawLeaderboard(RenderWindow& window) {
     }
 
     drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
+}
+
+
+void handleDash() {
+    if (Keyboard::isKeyPressed(Keyboard::LShift) && madeline.IsOnGround) {
+        if (madeline.CanDash == true) {
+            if(madeline.facingDir)
+        }
+    }
 }
