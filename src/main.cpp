@@ -96,9 +96,9 @@ string state = "menu";
 Font font;
 Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
 const float ICON_SIZE = 28;
-string typedName = "";      // el esm elly el player bykteb fih
-string nameMessage = "";    // error message ta7t el box (masalan "Name can't be empty")
-int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
+string typedName = "";      //el esm elly el player bykteb fih
+string nameMessage = "";    //error message ta7t el box (masalan "Name can't be empty")
+int currentPlayer = -1;     //index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
@@ -114,6 +114,8 @@ Button btnMainMenu    = {"Main Menu",   BTN_X, BTN_Y + 140, BTN_W, BTN_H};
 
 Texture atlasTexture ;
 Sprite tileSprite ; 
+Texture bgTexture[3];   //0 = lvl1, 1 = lvl2, 2 = lvl3
+Sprite  bgSprite[3];
 //=======ANIMATION=========
 const int RUN_FRAMES = 12;
 int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
@@ -129,22 +131,22 @@ int animFrame = 0;
 float animTimer = 0.f;
 //=======RocksSprites========
 IntRect rockTiles[16] = {
-    IntRect(48, 0,8,8),  //  0 alone
-    IntRect(56, 0,8,8),  //  1 up               (bottom of a pillar)
-    IntRect(48,16,8,8),  //  2 down             (top of a pillar)
-    IntRect(56,16,8,8),  //  3 up+down          (middle of a pillar)
-    IntRect(64, 0,8,8),  //  4 left             (right end of a platform)
-    IntRect(72, 0,8,8),  //  5 up+left          (bottom-right corner)
-    IntRect(64,16,8,8),  //  6 down+left        (top-right corner)
-    IntRect(72,16,8,8),  //  7 up+down+left     (room's RIGHT wall)
-    IntRect(48, 8,8,8),  //  8 right            (left end of a platform)
-    IntRect(56, 8,8,8),  //  9 up+right         (bottom-left corner)
-    IntRect(48,24,8,8),  // 10 down+right       (top-left corner)
-    IntRect(56,24,8,8),  // 11 up+down+right    (room's LEFT wall)
-    IntRect(64, 8,8,8),  // 12 left+right       (middle of a platform)
-    IntRect(72, 8,8,8),  // 13 up+left+right    (roof underside)
-    IntRect(64,24,8,8),  // 14 down+left+right  (snowy floor top)
-    IntRect(72,24,8,8)   // 15 all four         (inside the rock)
+    IntRect(480,240,8,8),
+    IntRect(480,216,8,8),
+    IntRect(480,208,8,8),
+    IntRect(480,200,8,8),
+    IntRect(480,232,8,8),
+    IntRect(480,272,8,8),
+    IntRect(480,256,8,8),
+    IntRect(480,184,8,8),
+    IntRect(480,224,8,8),
+    IntRect(480,264,8,8),
+    IntRect(480,248,8,8),
+    IntRect(480,176,8,8),
+    IntRect(480,192,8,8),
+    IntRect(480,168,8,8),
+    IntRect(480,160,8,8),
+    IntRect(520,160,8,8)
 };
 
 //=======FUNCTIONS=========
@@ -302,7 +304,7 @@ int main() {
         }
 
         // draw the active screen
-        window.clear(Color(30, 30, 60));
+        window.clear(Color(10, 10, 10));
         if (state == "menu")             mainMenu(window);
         else if (state == "name_entry")  drawNameEntry(window);
         else if (state == "name_exists") drawNameExists(window);
@@ -339,12 +341,21 @@ bool loadMadelineImages() {
     return true;
 }
 bool loadTileAtlas() {
-    if (!atlasTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
-        cout << "Failed to load TEXTURE_ATLAS.png\n";
+    if (!atlasTexture.loadFromFile("../assets/Tilesets-Foreground.png")) {
+        cout << "Failed to load Tilesets-Foreground.png\n";
         return false;
     }
     tileSprite.setTexture(atlasTexture);
     tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
+        for (int i = 0; i < 3; i++) {
+        if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
+            cout << "Failed to load bg" << i << ".png\n";
+            return false;
+        }
+        bgSprite[i].setTexture(bgTexture[i]);
+        bgSprite[i].setScale(3, 3);   // 320 px -> 960 px
+        bgSprite[i].setPosition(0, ROWS * TILE - bgTexture[i].getSize().y * 3);   // stick to bottom
+    }
     return true;
 }
 
@@ -358,22 +369,22 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
 
 void initRooms() {
     const char* room0[ROWS] = {
-        "##############################",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#...........................E#",
-        "#........................#####",
-        "#............................#",
-        "#.................####.......#",
-        "#............................#",
-        "#..........####..............#",
-        "#............................#",
-        "#.P..C...B.........^^^.......#",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "............................E.",
+        ".........................####.",
+        "...........................##.",
+        "........B.........#####.......",
+        "...........####...#####.......",
+        "...........####.....C.........",
+        "..............................",
+        "..P....S...........^^^........",
         "##############################"
     };
 
@@ -431,11 +442,11 @@ void startNewGame(){
 
 void loadRoom (int roomID) {
     currentRoom = roomID;
-    madeline.X = rooms[roomID].SpawnX;
-    madeline.Y = rooms[roomID].SpawnY;
-    // Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
+    //Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
     madeline.width  = 8  * MADELINE_SCALE;
-    madeline.height = 11 * MADELINE_SCALE;
+    madeline.height = FRAME_H * MADELINE_SCALE;
+    madeline.X = rooms[roomID].SpawnX;
+    madeline.Y = rooms[roomID].SpawnY + TILE - madeline.height;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -449,6 +460,7 @@ void loadRoom (int roomID) {
 
 void rendering(RenderWindow& window){
     //render Room
+    window.draw(bgSprite[0]);
     RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -459,14 +471,17 @@ void rendering(RenderWindow& window){
                 if (isRockAt(r + 1, c)) index += 2;   // down
                 if (isRockAt(r, c - 1)) index += 4;   // left
                 if (isRockAt(r, c + 1)) index += 8;   // right
-                tileSprite.setTextureRect(rockTiles[index]);
+                IntRect rect = rockTiles[index];
+                if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
+                else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
+                tileSprite.setTextureRect(rect);
 
                 // inner corners: replace the tile picked above when a diagonal is empty
                 if (index == 15) {
-                    if      (!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(48,32,8,8));
-                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(56,32,8,8));
-                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(64,32,8,8));
-                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(72,32,8,8));
+                    if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
+                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
+                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
+                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
                 }
 
                 tileSprite.setPosition(c * TILE, r * TILE);
@@ -761,10 +776,10 @@ void handleWallCollisions() {
         int Col = madeline.X / TILE;
         
         int topRow = madeline.Y / TILE;
-        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
         int midRow = (madeline.Y + madeline.height / 2) / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
-        if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+        if (isSolid(topRow, Col) || isSolid(bottomRow, Col) || isSolid(midRow, Col)) {
             madeline.X = (Col + 1) * TILE;
             madeline.VelocityX = 0;
         }
