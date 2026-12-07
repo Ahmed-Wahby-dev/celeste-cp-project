@@ -107,6 +107,10 @@ Button btnLeaderboard = {"Leaderboard", BTN_X, BTN_Y + 70,  BTN_W, BTN_H};
 Button btnExit        = {"Exit",        BTN_X, BTN_Y + 140, BTN_W, BTN_H};
 Button btnOverwrite   = {"Overwrite",   BTN_X, BTN_Y + 60,  BTN_W, BTN_H};
 Button btnChangeName  = {"Change Name", BTN_X, BTN_Y + 130, BTN_W, BTN_H};
+// buttons el pause menu
+Button btnResume      = {"Resume",      BTN_X, BTN_Y,       BTN_W, BTN_H};
+Button btnRestart     = {"Restart",     BTN_X, BTN_Y + 70,  BTN_W, BTN_H};
+Button btnMainMenu    = {"Main Menu",   BTN_X, BTN_Y + 140, BTN_W, BTN_H};
 
 Texture atlasTexture ;
 Sprite tileSprite ; 
@@ -185,7 +189,7 @@ void drawTextAt(RenderWindow& window, const string& s, float x, float y, int siz
 bool loadIcons();
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
 void drawLeaderboard(RenderWindow& window);
-
+void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
 int countStrawberries();
@@ -233,6 +237,25 @@ int main() {
             // Esc goes back to the menu
             if (event.type == Event::KeyPressed && event.key.code == Keyboard::Escape) {
                 if (state != "menu") state = "menu";
+            }
+            // Tab: pause / resume
+            else if (event.type == Event::KeyPressed && event.key.code == Keyboard::Tab
+                    && (state == "playing" || state == "paused")) {
+                if (state == "playing") state = "paused";
+                else                    state = "playing";
+            }
+            // click on a pause menu button
+            else if (state == "paused" && leftClick) {
+                if (isMouseOver(btnResume, window)) {
+                    state = "playing";
+                }
+                else if (isMouseOver(btnRestart, window)) {
+                    startNewGame();
+                    state = "playing";
+                }
+                else if (isMouseOver(btnMainMenu, window)) {
+                    state = "menu";
+                }
             }
             // click on a menu button
             else if (state == "menu" && leftClick) {
@@ -288,6 +311,7 @@ int main() {
             rendering(window);
             drawHud(window);
         }
+        else if (state == "paused")      drawPauseMenu(window);
         window.display();
     }   
 
@@ -1048,4 +1072,23 @@ void drawHud(RenderWindow& window) {
     // top right, second line: score
     drawIcon(window, iconBest, rightX, line2Y);
     drawTextAt(window, to_string(madeline.Score), rightX + gap, line2Y, 20, Color::White);
+}
+
+// el pause menu: el game mestany wara, w fo2eh shasha soda nos shafafa w el buttons
+void drawPauseMenu(RenderWindow& window) {
+    // 1) nersem el game w el HUD zay ma homa (mesh bey-update, bas byetrsem)
+    rendering(window);
+    drawHud(window);
+
+    // 2) mostateel eswed nos shafaf 3ala el shasha kollaha
+    RectangleShape overlay(Vector2f(COLS * TILE, ROWS * TILE));
+    overlay.setFillColor(Color(0, 0, 0, 150));   // 150 = nos shafaf (0 shafaf khales, 255 mesh shafaf)
+    window.draw(overlay);
+
+    // 3) el title w el buttons
+    drawTextCentered(window, "PAUSED", 90, 48, Color(255, 220, 120));
+    drawButton(window, btnResume);
+    drawButton(window, btnRestart);
+    drawButton(window, btnMainMenu);
+    drawTextCentered(window, "Tab = resume    Esc = main menu", BTN_Y + 220, 18, Color(150, 160, 200));
 }
