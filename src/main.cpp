@@ -8,15 +8,21 @@ using namespace sf;
 //keda keda we7na bneshta8al han8ayarhom bas f 7etathom fel code mesh hena
 
 //=======CONSTANTS========= (all values set to min said in pdf of project idea)
-const int ROWS = 15;
-const int COLS = 24;
+const int ROWS = 17;
+const int COLS = 30;
 const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6;
+const int MAX_CRYSTALS = 6; 
 const float JUMP_SPEED = 435;        //eljump el3adya
 const float SPRING_MULTIPLIER = 1.5;   //spring ht5ly el jump *1.5
+const float PIXEL_SCALE = 4;
+const float MADELINE_SCALE = 3;
+const float BTN_W = 220, BTN_H = 50;
+const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
+const float BTN_Y = 200;                          // first button's y
+
  
 
 // ---- Structs (fields as in the PDF) ----
@@ -96,11 +102,12 @@ int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
-Button btnOverwrite  = {"Overwrite",   274, 250, 220, 50};
-Button btnChangeName = {"Change Name", 274, 320, 220, 50};  
-Button btnStart       = {"Start Game",  274, 190, 220, 50};
-Button btnLeaderboard = {"Leaderboard", 274, 260, 220, 50};
-Button btnExit        = {"Exit",        274, 330, 220, 50};
+Button btnStart       = {"Start Game",  BTN_X, BTN_Y,       BTN_W, BTN_H};
+Button btnLeaderboard = {"Leaderboard", BTN_X, BTN_Y + 70,  BTN_W, BTN_H};
+Button btnExit        = {"Exit",        BTN_X, BTN_Y + 140, BTN_W, BTN_H};
+Button btnOverwrite   = {"Overwrite",   BTN_X, BTN_Y + 60,  BTN_W, BTN_H};
+Button btnChangeName  = {"Change Name", BTN_X, BTN_Y + 130, BTN_W, BTN_H};
+
 Texture atlasTexture ;
 Sprite tileSprite ; 
 //=======ANIMATION=========
@@ -321,21 +328,23 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
 
 void initRooms() {
     const char* room0[ROWS] = {
-        "########################",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#.....................E#",
-        "#..................#####",
-        "#......................#",
-        "#...........####.......#",
-        "#.....S................#",
-        "#....####..............#",
-        "#......................#",
-        "#.P..C...B...^^^.......#",
-        "########################"
+        "##############################",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#...........................E#",
+        "#........................#####",
+        "#............................#",
+        "#.................####.......#",
+        "#............................#",
+        "#..........####..............#",
+        "#............................#",
+        "#.P..C...B.........^^^.......#",
+        "##############################"
     };
 
     rooms[0].RoomID = 0;
@@ -395,8 +404,8 @@ void loadRoom (int roomID) {
     madeline.X = rooms[roomID].SpawnX;
     madeline.Y = rooms[roomID].SpawnY;
     // Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
-    madeline.width = madelineSprite.getGlobalBounds().width;
-    madeline.height = madelineSprite.getGlobalBounds().height;
+    madeline.width  = 8  * MADELINE_SCALE;
+    madeline.height = 11 * MADELINE_SCALE;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -488,10 +497,11 @@ if (madeline.IsDashing) {
     madelineSprite.setTextureRect(rect);
 }
 
-float scale = static_cast<float>(TILE) / rect.height;
-madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
-madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
-madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
+float scale = MADELINE_SCALE;
+if (madeline.IsDashing) scale = (FRAME_H * MADELINE_SCALE) / rect.height;
+madelineSprite.setOrigin(rect.width / 2.f, rect.height);
+madelineSprite.setScale(scale * madeline.FacingDirX, scale);
+madelineSprite.setPosition(madeline.X + madeline.width / 2.f, madeline.Y + madeline.height);
 
 window.draw(madelineSprite);
 }
@@ -705,9 +715,10 @@ void handleWallCollisions() {
         int Col = (madeline.X + madeline.width) / TILE;
 
         int topRow = madeline.Y / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
-        if(isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+        if(isSolid(topRow, Col) || isSolid(midRow, Col) || isSolid(bottomRow, Col)) {
             madeline.X = Col * TILE - madeline.width;
             madeline.VelocityX = 0;
         }
@@ -721,6 +732,7 @@ void handleWallCollisions() {
         
         int topRow = madeline.Y / TILE;
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
 
         if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
             madeline.X = (Col + 1) * TILE;
@@ -908,7 +920,7 @@ void drawNameExists(RenderWindow& window) {
     drawButton(window, btnOverwrite);
     drawButton(window, btnChangeName);
 
-    drawTextCentered(window, "Esc = back to menu", 430, 12, Color(150, 160, 200));
+    drawTextCentered(window, "Esc = back to menu", ROWS * TILE - 50, 12, Color(150, 160, 200));
 }
 
 
@@ -969,26 +981,28 @@ void drawLeaderboard(RenderWindow& window) {
         }
     }
 
+    float colRank = 150, colName = 200, colBest = 420, colBerry = 530, colDeath = 640, colRooms = 750;
+
     // el header: "#" w "Name" kalam, w el ba2y icons
     Color headerColor(150, 160, 200);
-    drawTextAt(window, "#",    60,  95, 18, headerColor);
-    drawTextAt(window, "Name", 110, 95, 18, headerColor);
-    drawIcon(window, iconBest,       330, 90);
-    drawIcon(window, iconStrawberry, 440, 90);
-    drawIcon(window, iconDeaths,     550, 90);
-    drawIcon(window, iconRooms,      660, 90);
+    drawTextAt(window, "#",    colRank, 95, 18, headerColor);
+    drawTextAt(window, "Name", colName, 95, 18, headerColor);
+    drawIcon(window, iconBest,       colBest,  90);
+    drawIcon(window, iconStrawberry, colBerry, 90);
+    drawIcon(window, iconDeaths,     colDeath, 90);
+    drawIcon(window, iconRooms,      colRooms, 90);
 
     // kol player f satr
     for (int i = 0; i < playerCount; i++) {
         int p = order[i];
         float y = 130 + i * 29;
 
-        drawTextAt(window, to_string(i + 1),                            60,  y, 20, Color::White);
-        drawTextAt(window, players[p].Name,                             110, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].BestScore),             330, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].StrawberriesCollected), 440, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].TotalDeaths),           550, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].RoomsCleared),          660, y, 20, Color::White);
+        drawTextAt(window, to_string(i + 1),                            colRank,  y, 20, Color::White);
+        drawTextAt(window, players[p].Name,                             colName,  y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].BestScore),             colBest,  y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].StrawberriesCollected), colBerry, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].TotalDeaths),           colDeath, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].RoomsCleared),          colRooms, y, 20, Color::White);
     }
 
     drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
