@@ -178,6 +178,9 @@ void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
 void drawLeaderboard(RenderWindow& window);
 
 void updateAnimation(float dt) ;
+void drawHud(RenderWindow& window);
+int countStrawberries();
+
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
@@ -272,7 +275,10 @@ int main() {
         else if (state == "name_entry")  drawNameEntry(window);
         else if (state == "name_exists") drawNameExists(window);
         else if (state == "leaderboard") drawLeaderboard(window);
-        else if (state == "playing")     rendering(window);
+        else if (state == "playing"){
+            rendering(window);
+            drawHud(window);
+        }
         window.display();
     }   
 
@@ -979,4 +985,40 @@ void drawLeaderboard(RenderWindow& window) {
     }
 
     drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
+}
+
+// Hena el strawberry count at the top right of the game
+int countStrawberries() {
+int collected = 0; 
+    for (int i = 0; i < strawberryCount; i++) {
+        if (strawberries[i].IsCollected){
+            collected++;
+        }
+    }
+    return collected;
+}
+
+// Draws the HUD: deaths and room on the top left, strawberries and score on the top right
+void drawHud(RenderWindow& window) {
+    float leftX  = TILE + 6;                     // just inside the left wall
+    float rightX = (COLS - 1) * TILE - 100;      // just inside the right wall
+    float line1Y = TILE + 6;                     // just under the top wall
+    float line2Y = line1Y + ICON_SIZE + 4;       // second line, under the first icon
+    float gap    = ICON_SIZE + 6;                // space from an icon to its number
+
+    // top left: deaths
+    drawIcon(window, iconDeaths, leftX, line1Y);
+    drawTextAt(window, to_string(madeline.DeathCount), leftX + gap, line1Y, 20, Color::White);
+
+    // top right: strawberries collected this run
+    drawIcon(window, iconStrawberry, rightX, line1Y);
+    drawTextAt(window, to_string(countStrawberries()), rightX + gap, line1Y, 20, Color::White);
+
+    // top left, second line: room number (rooms start at 0, so +1)
+    drawIcon(window, iconRooms, leftX, line2Y);
+    drawTextAt(window, to_string(currentRoom + 1), leftX + gap, line2Y, 20, Color::White);
+
+    // top right, second line: score
+    drawIcon(window, iconBest, rightX, line2Y);
+    drawTextAt(window, to_string(madeline.Score), rightX + gap, line2Y, 20, Color::White);
 }
