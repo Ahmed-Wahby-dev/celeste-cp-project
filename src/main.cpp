@@ -644,7 +644,10 @@ void respawnPlayer(int roomID){
     madeline.FacingDirY = 0;
 
     madeline.DeathCount += 1;
-
+    madeline.Score -= 50;
+    if (madeline.Score < 0){
+        madeline.Score = 0;
+    }
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
