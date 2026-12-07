@@ -737,10 +737,10 @@ void handleWallCollisions() {
         int Col = madeline.X / TILE;
         
         int topRow = madeline.Y / TILE;
-        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
         int midRow = (madeline.Y + madeline.height / 2) / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
-        if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+        if (isSolid(topRow, Col) || isSolid(bottomRow, Col) || isSolid(midRow, Col)) {
             madeline.X = (Col + 1) * TILE;
             madeline.VelocityX = 0;
         }
