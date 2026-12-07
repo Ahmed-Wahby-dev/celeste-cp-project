@@ -31,8 +31,7 @@ struct Madeline {
     float X, Y;
     float width, height;
     float VelocityX, VelocityY;
-    float DashDuration;
-    int DashTimer;
+    float DashTimer;
     int FacingDirX, FacingDirY;
     int DeathCount;
     int Score;
@@ -157,7 +156,7 @@ bool touchingspikes();
 void updateMovement(float dt);
 void handleWallCollisions();
 void handleVerticalCollisions();
-void handleDash();
+void handleDash(float dt);
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
@@ -404,7 +403,7 @@ void loadRoom (int roomID) {
     madeline.FacingDirY = 0;
     //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
     madeline.Score = 0; //per room
-    madeline.DashDuration = 400;
+    madeline.DashTimer = 0;
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
@@ -547,7 +546,7 @@ void updateMovement(float dt) {
 
     madeline.VelocityX = 0;
     checkIsOnGround();
-    
+    handleDash(dt);
     //Reading Input
 
     if (Keyboard::isKeyPressed(Keyboard::A)) {
@@ -985,11 +984,25 @@ void drawLeaderboard(RenderWindow& window) {
 }
 
 
-void handleDash() {
-    
-    if (Keyboard::isKeyPressed(Keyboard::LShift) && madeline.IsOnGround) {
-        if (madeline.CanDash == true) {
-            
+void handleDash(float dt) {
+    if (Keyboard::isKeyPressed(Keyboard::LShift)) {
+        if (madeline.CanDash == true && !madeline.IsDashing) {
+            madeline.DashTimer = 0.15f;
+            madeline.IsDashing = true;
+            madeline.CanDash = false;
+        }
+
+        if (madeline.IsDashing) {
+            if (madeline.FacingDirX == 1) {
+                madeline.VelocityX += 400 * dt;
+                madeline.DashTimer -= dt;
+                
+            }
+
+            if (madeline.FacingDirX == -1) {
+                madeline.VelocityX -= 400 * dt;
+                madeline.DashTimer -= dt;
+            }
         }
     }
 }
