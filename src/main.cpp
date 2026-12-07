@@ -14,7 +14,9 @@ const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6;  
+const int MAX_CRYSTALS = 6;
+const float JUMP_SPEED = 435;        //eljump el3adya
+const float SPRING_MULTIPLIER = 1.5;   //spring ht5ly el jump *1.5
  
 
 // ---- Structs (fields as in the PDF) ----
@@ -329,7 +331,7 @@ void initRooms() {
         "#..................#####",
         "#......................#",
         "#...........####.......#",
-        "#......................#",
+        "#.....S................#",
         "#....####..............#",
         "#......................#",
         "#.P..C...B...^^^.......#",
@@ -433,16 +435,16 @@ void rendering(RenderWindow& window){
                 continue;
             }
             else if (currentTileChar == '^') {
-                tile.setFillColor(Color(255, 0, 0)); // spikes
+                tile.setFillColor(Color(255, 0, 0)); //spikes
             } 
             else if (currentTileChar == 'S') {
-                tile.setFillColor(Color(0, 255, 0)); // spring
+                tile.setFillColor(Color(255, 165, 0)); //spring
             } 
             else if (currentTileChar == 'E') {
-                tile.setFillColor(Color(0, 0, 255)); // exit
+                tile.setFillColor(Color(0, 0, 255)); //exit
             } 
             else {
-                continue; // empty space
+                continue; //empty space
             }
             tile.setPosition(c * TILE, r * TILE);
             window.draw(tile);
@@ -556,7 +558,7 @@ void updateMovement(float dt) {
     }
 
     if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -435;
+        madeline.VelocityY = -JUMP_SPEED;
     }
     
     madeline.VelocityY += gravity * dt;
@@ -603,7 +605,18 @@ void handleSpringsAndCrystals(){
         }
     }
 
-    //lesa fadel handling el springs
+    //handle Springs
+    // we look at every tile in the room and check if it is a spring 'S'
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+
+            if (getTileAt(r, c) == 'S' && touches(c * TILE, r * TILE) && madeline.VelocityY >= 0) {
+
+                madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
+                madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
+            }
+        }
+    }
 }
 void handleHazardsStrawberriesAndExit(){
     //handling strawberries
