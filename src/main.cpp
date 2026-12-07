@@ -96,9 +96,9 @@ string state = "menu";
 Font font;
 Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
 const float ICON_SIZE = 28;
-string typedName = "";      // el esm elly el player bykteb fih
-string nameMessage = "";    // error message ta7t el box (masalan "Name can't be empty")
-int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
+string typedName = "";      //el esm elly el player bykteb fih
+string nameMessage = "";    //error message ta7t el box (masalan "Name can't be empty")
+int currentPlayer = -1;     //index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
@@ -110,6 +110,8 @@ Button btnChangeName  = {"Change Name", BTN_X, BTN_Y + 130, BTN_W, BTN_H};
 
 Texture atlasTexture ;
 Sprite tileSprite ; 
+Texture bgTexture[3];   //0 = lvl1, 1 = lvl2, 2 = lvl3
+Sprite  bgSprite[3];
 //=======ANIMATION=========
 const int RUN_FRAMES = 12;
 int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
@@ -279,7 +281,7 @@ int main() {
         }
 
         // draw the active screen
-        window.clear(Color(30, 30, 60));
+        window.clear(Color(10, 10, 10));
         if (state == "menu")             mainMenu(window);
         else if (state == "name_entry")  drawNameEntry(window);
         else if (state == "name_exists") drawNameExists(window);
@@ -321,6 +323,15 @@ bool loadTileAtlas() {
     }
     tileSprite.setTexture(atlasTexture);
     tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
+        for (int i = 0; i < 3; i++) {
+        if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
+            cout << "Failed to load bg" << i << ".png\n";
+            return false;
+        }
+        bgSprite[i].setTexture(bgTexture[i]);
+        bgSprite[i].setScale(3, 3);   // 320 px -> 960 px
+        bgSprite[i].setPosition(0, ROWS * TILE - bgTexture[i].getSize().y * 3);   // stick to bottom
+    }
     return true;
 }
 
@@ -345,11 +356,11 @@ void initRooms() {
         "............................E.",
         ".........................####.",
         "...........................##.",
-        "..................#####.......",
+        "........B.........#####.......",
         "...........####...#####.......",
-        "...........####...............",
+        "...........####.....C.........",
         "..............................",
-        "..P..C.S.B.........^^^........",
+        "..P....S...........^^^........",
         "##############################"
     };
 
@@ -407,11 +418,11 @@ void startNewGame(){
 
 void loadRoom (int roomID) {
     currentRoom = roomID;
-    madeline.X = rooms[roomID].SpawnX;
-    madeline.Y = rooms[roomID].SpawnY;
-    // Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
+    //Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
     madeline.width  = 8  * MADELINE_SCALE;
-    madeline.height = 11 * MADELINE_SCALE;
+    madeline.height = FRAME_H * MADELINE_SCALE;
+    madeline.X = rooms[roomID].SpawnX;
+    madeline.Y = rooms[roomID].SpawnY + TILE - madeline.height;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -425,6 +436,7 @@ void loadRoom (int roomID) {
 
 void rendering(RenderWindow& window){
     //render Room
+    window.draw(bgSprite[0]);
     RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
