@@ -8,14 +8,21 @@ using namespace sf;
 //keda keda we7na bneshta8al han8ayarhom bas f 7etathom fel code mesh hena
 
 //=======CONSTANTS========= (all values set to min said in pdf of project idea)
-const int ROWS = 15;
-const int COLS = 24;
+const int ROWS = 17;
+const int COLS = 30;
 const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6;  
-const int DASH_DURATION = 0.15f; 
+const int MAX_CRYSTALS = 6; 
+const float JUMP_SPEED = 435;        //eljump el3adya
+const float SPRING_MULTIPLIER = 1.5;   //spring ht5ly el jump *1.5
+const float PIXEL_SCALE = 4;
+const float MADELINE_SCALE = 3;
+const float BTN_W = 220, BTN_H = 50;
+const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
+const float BTN_Y = 200;                          // first button's y
+
  
 
 // ---- Structs (fields as in the PDF) ----
@@ -31,7 +38,7 @@ struct Madeline {
     float X, Y;
     float width, height;
     float VelocityX, VelocityY;
-    float DashTimer;
+    int DashTimer;
     int FacingDirX, FacingDirY;
     int DeathCount;
     int Score;
@@ -70,7 +77,7 @@ struct Button {
 PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2},
                                     {"ahmed", 200, 2, 0, 3},
                                     {"yassin", 150, 2, 1, 2},
-                                    {"tarek", 150, 3, 3, 1},
+                                    {"mohamed", 150, 3, 3, 1},
                                     {"abdullah", 100, 2, 2, 1},
                                  };
 int playerCount = 5;
@@ -89,19 +96,26 @@ string state = "menu";
 Font font;
 Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
 const float ICON_SIZE = 28;
-string typedName = "";      // el esm elly el player bykteb fih
-string nameMessage = "";    // error message ta7t el box (masalan "Name can't be empty")
-int currentPlayer = -1;     // index el player elly by-l3ab fel players[] array
+string typedName = "";      //el esm elly el player bykteb fih
+string nameMessage = "";    //error message ta7t el box (masalan "Name can't be empty")
+int currentPlayer = -1;     //index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
-Button btnOverwrite  = {"Overwrite",   274, 250, 220, 50};
-Button btnChangeName = {"Change Name", 274, 320, 220, 50};  
-Button btnStart       = {"Start Game",  274, 190, 220, 50};
-Button btnLeaderboard = {"Leaderboard", 274, 260, 220, 50};
-Button btnExit        = {"Exit",        274, 330, 220, 50};
+Button btnStart       = {"Start Game",  BTN_X, BTN_Y,       BTN_W, BTN_H};
+Button btnLeaderboard = {"Leaderboard", BTN_X, BTN_Y + 70,  BTN_W, BTN_H};
+Button btnExit        = {"Exit",        BTN_X, BTN_Y + 140, BTN_W, BTN_H};
+Button btnOverwrite   = {"Overwrite",   BTN_X, BTN_Y + 60,  BTN_W, BTN_H};
+Button btnChangeName  = {"Change Name", BTN_X, BTN_Y + 130, BTN_W, BTN_H};
+// buttons el pause menu
+Button btnResume      = {"Resume",      BTN_X, BTN_Y,       BTN_W, BTN_H};
+Button btnRestart     = {"Restart",     BTN_X, BTN_Y + 70,  BTN_W, BTN_H};
+Button btnMainMenu    = {"Main Menu",   BTN_X, BTN_Y + 140, BTN_W, BTN_H};
+
 Texture atlasTexture ;
 Sprite tileSprite ; 
+Texture bgTexture[3];   //0 = lvl1, 1 = lvl2, 2 = lvl3
+Sprite  bgSprite[3];
 //=======ANIMATION=========
 const int RUN_FRAMES = 12;
 int runX[RUN_FRAMES] = {129, 146, 162, 179, 196, 213, 230, 247, 264, 282, 299, 316};
@@ -117,22 +131,22 @@ int animFrame = 0;
 float animTimer = 0.f;
 //=======RocksSprites========
 IntRect rockTiles[16] = {
-    IntRect(48, 0,8,8),  //  0 alone
-    IntRect(56, 0,8,8),  //  1 up               (bottom of a pillar)
-    IntRect(48,16,8,8),  //  2 down             (top of a pillar)
-    IntRect(56,16,8,8),  //  3 up+down          (middle of a pillar)
-    IntRect(64, 0,8,8),  //  4 left             (right end of a platform)
-    IntRect(72, 0,8,8),  //  5 up+left          (bottom-right corner)
-    IntRect(64,16,8,8),  //  6 down+left        (top-right corner)
-    IntRect(72,16,8,8),  //  7 up+down+left     (room's RIGHT wall)
-    IntRect(48, 8,8,8),  //  8 right            (left end of a platform)
-    IntRect(56, 8,8,8),  //  9 up+right         (bottom-left corner)
-    IntRect(48,24,8,8),  // 10 down+right       (top-left corner)
-    IntRect(56,24,8,8),  // 11 up+down+right    (room's LEFT wall)
-    IntRect(64, 8,8,8),  // 12 left+right       (middle of a platform)
-    IntRect(72, 8,8,8),  // 13 up+left+right    (roof underside)
-    IntRect(64,24,8,8),  // 14 down+left+right  (snowy floor top)
-    IntRect(72,24,8,8)   // 15 all four         (inside the rock)
+    IntRect(480,240,8,8),
+    IntRect(480,216,8,8),
+    IntRect(480,208,8,8),
+    IntRect(480,200,8,8),
+    IntRect(480,232,8,8),
+    IntRect(480,272,8,8),
+    IntRect(480,256,8,8),
+    IntRect(480,184,8,8),
+    IntRect(480,224,8,8),
+    IntRect(480,264,8,8),
+    IntRect(480,248,8,8),
+    IntRect(480,176,8,8),
+    IntRect(480,192,8,8),
+    IntRect(480,168,8,8),
+    IntRect(480,160,8,8),
+    IntRect(520,160,8,8)
 };
 
 //=======FUNCTIONS=========
@@ -156,7 +170,7 @@ bool touchingspikes();
 void updateMovement(float dt);
 void handleWallCollisions();
 void handleVerticalCollisions();
-void handleDash(float dt);
+void handleDash();
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
@@ -177,8 +191,11 @@ void drawTextAt(RenderWindow& window, const string& s, float x, float y, int siz
 bool loadIcons();
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
 void drawLeaderboard(RenderWindow& window);
-
+void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
+void drawHud(RenderWindow& window);
+int countStrawberries();
+
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
@@ -222,6 +239,25 @@ int main() {
             // Esc goes back to the menu
             if (event.type == Event::KeyPressed && event.key.code == Keyboard::Escape) {
                 if (state != "menu") state = "menu";
+            }
+            // Tab: pause / resume
+            else if (event.type == Event::KeyPressed && event.key.code == Keyboard::Tab
+                    && (state == "playing" || state == "paused")) {
+                if (state == "playing") state = "paused";
+                else                    state = "playing";
+            }
+            // click on a pause menu button
+            else if (state == "paused" && leftClick) {
+                if (isMouseOver(btnResume, window)) {
+                    state = "playing";
+                }
+                else if (isMouseOver(btnRestart, window)) {
+                    startNewGame();
+                    state = "playing";
+                }
+                else if (isMouseOver(btnMainMenu, window)) {
+                    state = "menu";
+                }
             }
             // click on a menu button
             else if (state == "menu" && leftClick) {
@@ -268,12 +304,16 @@ int main() {
         }
 
         // draw the active screen
-        window.clear(Color(30, 30, 60));
+        window.clear(Color(10, 10, 10));
         if (state == "menu")             mainMenu(window);
         else if (state == "name_entry")  drawNameEntry(window);
         else if (state == "name_exists") drawNameExists(window);
         else if (state == "leaderboard") drawLeaderboard(window);
-        else if (state == "playing")     rendering(window);
+        else if (state == "playing"){
+            rendering(window);
+            drawHud(window);
+        }
+        else if (state == "paused")      drawPauseMenu(window);
         window.display();
     }   
 
@@ -301,12 +341,21 @@ bool loadMadelineImages() {
     return true;
 }
 bool loadTileAtlas() {
-    if (!atlasTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
-        cout << "Failed to load TEXTURE_ATLAS.png\n";
+    if (!atlasTexture.loadFromFile("../assets/Tilesets-Foreground.png")) {
+        cout << "Failed to load Tilesets-Foreground.png\n";
         return false;
     }
     tileSprite.setTexture(atlasTexture);
     tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
+        for (int i = 0; i < 3; i++) {
+        if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
+            cout << "Failed to load bg" << i << ".png\n";
+            return false;
+        }
+        bgSprite[i].setTexture(bgTexture[i]);
+        bgSprite[i].setScale(3, 3);   // 320 px -> 960 px
+        bgSprite[i].setPosition(0, ROWS * TILE - bgTexture[i].getSize().y * 3);   // stick to bottom
+    }
     return true;
 }
 
@@ -320,21 +369,23 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
 
 void initRooms() {
     const char* room0[ROWS] = {
-        "########################",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#......................#",
-        "#.....................E#",
-        "#..................#####",
-        "#......................#",
-        "#...........####.......#",
-        "#......................#",
-        "#....####..............#",
-        "#......................#",
-        "#.P..C...B...^^^.......#",
-        "########################"
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "..............................",
+        "............................E.",
+        ".........................####.",
+        "...........................##.",
+        "........B.........#####.......",
+        "...........####...#####.......",
+        "...........####.....C.........",
+        "..............................",
+        "..P....S...........^^^........",
+        "##############################"
     };
 
     rooms[0].RoomID = 0;
@@ -391,11 +442,11 @@ void startNewGame(){
 
 void loadRoom (int roomID) {
     currentRoom = roomID;
+    //Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
+    madeline.width  = 8  * MADELINE_SCALE;
+    madeline.height = FRAME_H * MADELINE_SCALE;
     madeline.X = rooms[roomID].SpawnX;
-    madeline.Y = rooms[roomID].SpawnY;
-    // Hena ba7seb el size bta3 madeline 3ashan n3raf el collision w el rendering
-    madeline.width = madelineSprite.getGlobalBounds().width;
-    madeline.height = madelineSprite.getGlobalBounds().height;
+    madeline.Y = rooms[roomID].SpawnY + TILE - madeline.height;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -403,13 +454,13 @@ void loadRoom (int roomID) {
     madeline.FacingDirY = 0;
     //madeline.DeathCount = 0; momken neraga3o law 3ayzeen el yeb2a fi deathcount per room
     madeline.Score = 0; //per room
-    madeline.DashTimer = 0;
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
 
 void rendering(RenderWindow& window){
     //render Room
+    window.draw(bgSprite[0]);
     RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -420,14 +471,17 @@ void rendering(RenderWindow& window){
                 if (isRockAt(r + 1, c)) index += 2;   // down
                 if (isRockAt(r, c - 1)) index += 4;   // left
                 if (isRockAt(r, c + 1)) index += 8;   // right
-                tileSprite.setTextureRect(rockTiles[index]);
+                IntRect rect = rockTiles[index];
+                if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
+                else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
+                tileSprite.setTextureRect(rect);
 
                 // inner corners: replace the tile picked above when a diagonal is empty
                 if (index == 15) {
-                    if      (!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(48,32,8,8));
-                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(56,32,8,8));
-                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(64,32,8,8));
-                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(72,32,8,8));
+                    if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
+                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
+                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
+                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
                 }
 
                 tileSprite.setPosition(c * TILE, r * TILE);
@@ -435,16 +489,16 @@ void rendering(RenderWindow& window){
                 continue;
             }
             else if (currentTileChar == '^') {
-                tile.setFillColor(Color(255, 0, 0)); // spikes
+                tile.setFillColor(Color(255, 0, 0)); //spikes
             } 
             else if (currentTileChar == 'S') {
-                tile.setFillColor(Color(0, 255, 0)); // spring
+                tile.setFillColor(Color(255, 165, 0)); //spring
             } 
             else if (currentTileChar == 'E') {
-                tile.setFillColor(Color(0, 0, 255)); // exit
+                tile.setFillColor(Color(0, 0, 255)); //exit
             } 
             else {
-                continue; // empty space
+                continue; //empty space
             }
             tile.setPosition(c * TILE, r * TILE);
             window.draw(tile);
@@ -488,10 +542,11 @@ if (madeline.IsDashing) {
     madelineSprite.setTextureRect(rect);
 }
 
-float scale = static_cast<float>(TILE) / rect.height;
-madelineSprite.setOrigin(rect.width / 2.f, rect.height);         // pivot at her feet, centered
-madelineSprite.setScale(scale * madeline.FacingDirX, scale);     // -1 flips her to face left
-madelineSprite.setPosition(madeline.X + TILE / 2.f, madeline.Y + TILE);
+float scale = MADELINE_SCALE;
+if (madeline.IsDashing) scale = (FRAME_H * MADELINE_SCALE) / rect.height;
+madelineSprite.setOrigin(rect.width / 2.f, rect.height);
+madelineSprite.setScale(scale * madeline.FacingDirX, scale);
+madelineSprite.setPosition(madeline.X + madeline.width / 2.f, madeline.Y + madeline.height);
 
 window.draw(madelineSprite);
 }
@@ -546,7 +601,7 @@ void updateMovement(float dt) {
 
     madeline.VelocityX = 0;
     checkIsOnGround();
-    handleDash(dt);
+    
     //Reading Input
 
     if (Keyboard::isKeyPressed(Keyboard::A)) {
@@ -558,7 +613,7 @@ void updateMovement(float dt) {
     }
 
     if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -435;
+        madeline.VelocityY = -JUMP_SPEED;
     }
     
     madeline.VelocityY += gravity * dt;
@@ -605,7 +660,18 @@ void handleSpringsAndCrystals(){
         }
     }
 
-    //lesa fadel handling el springs
+    //handle Springs
+    // we look at every tile in the room and check if it is a spring 'S'
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+
+            if (getTileAt(r, c) == 'S' && touches(c * TILE, r * TILE) && madeline.VelocityY >= 0) {
+
+                madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
+                madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
+            }
+        }
+    }
 }
 void handleHazardsStrawberriesAndExit(){
     //handling strawberries
@@ -640,7 +706,10 @@ void respawnPlayer(int roomID){
     madeline.FacingDirY = 0;
 
     madeline.DeathCount += 1;
-
+    madeline.Score -= 50;
+    if (madeline.Score < 0){
+        madeline.Score = 0;
+    }
     madeline.CanDash = true;
     madeline.IsDashing = false;
 }
@@ -694,9 +763,10 @@ void handleWallCollisions() {
         int Col = (madeline.X + madeline.width) / TILE;
 
         int topRow = madeline.Y / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
-        if(isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+        if(isSolid(topRow, Col) || isSolid(midRow, Col) || isSolid(bottomRow, Col)) {
             madeline.X = Col * TILE - madeline.width;
             madeline.VelocityX = 0;
         }
@@ -709,9 +779,10 @@ void handleWallCollisions() {
         int Col = madeline.X / TILE;
         
         int topRow = madeline.Y / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
-        if (isSolid(topRow, Col) || isSolid(bottomRow, Col)) {
+        if (isSolid(topRow, Col) || isSolid(bottomRow, Col) || isSolid(midRow, Col)) {
             madeline.X = (Col + 1) * TILE;
             madeline.VelocityX = 0;
         }
@@ -897,7 +968,7 @@ void drawNameExists(RenderWindow& window) {
     drawButton(window, btnOverwrite);
     drawButton(window, btnChangeName);
 
-    drawTextCentered(window, "Esc = back to menu", 430, 12, Color(150, 160, 200));
+    drawTextCentered(window, "Esc = back to menu", ROWS * TILE - 50, 12, Color(150, 160, 200));
 }
 
 
@@ -958,51 +1029,84 @@ void drawLeaderboard(RenderWindow& window) {
         }
     }
 
+    float colRank = 150, colName = 200, colBest = 420, colBerry = 530, colDeath = 640, colRooms = 750;
+
     // el header: "#" w "Name" kalam, w el ba2y icons
     Color headerColor(150, 160, 200);
-    drawTextAt(window, "#",    60,  95, 18, headerColor);
-    drawTextAt(window, "Name", 110, 95, 18, headerColor);
-    drawIcon(window, iconBest,       330, 90);
-    drawIcon(window, iconStrawberry, 440, 90);
-    drawIcon(window, iconDeaths,     550, 90);
-    drawIcon(window, iconRooms,      660, 90);
+    drawTextAt(window, "#",    colRank, 95, 18, headerColor);
+    drawTextAt(window, "Name", colName, 95, 18, headerColor);
+    drawIcon(window, iconBest,       colBest,  90);
+    drawIcon(window, iconStrawberry, colBerry, 90);
+    drawIcon(window, iconDeaths,     colDeath, 90);
+    drawIcon(window, iconRooms,      colRooms, 90);
 
     // kol player f satr
     for (int i = 0; i < playerCount; i++) {
         int p = order[i];
         float y = 130 + i * 29;
 
-        drawTextAt(window, to_string(i + 1),                            60,  y, 20, Color::White);
-        drawTextAt(window, players[p].Name,                             110, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].BestScore),             330, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].StrawberriesCollected), 440, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].TotalDeaths),           550, y, 20, Color::White);
-        drawTextAt(window, to_string(players[p].RoomsCleared),          660, y, 20, Color::White);
+        drawTextAt(window, to_string(i + 1),                            colRank,  y, 20, Color::White);
+        drawTextAt(window, players[p].Name,                             colName,  y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].BestScore),             colBest,  y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].StrawberriesCollected), colBerry, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].TotalDeaths),           colDeath, y, 20, Color::White);
+        drawTextAt(window, to_string(players[p].RoomsCleared),          colRooms, y, 20, Color::White);
     }
 
     drawTextCentered(window, "Esc = back", 430, 18, Color(150, 160, 200));
 }
 
-
-void handleDash(float dt) {
-    if (Keyboard::isKeyPressed(Keyboard::LShift)) {
-        if (madeline.CanDash == true && !madeline.IsDashing) {
-            madeline.DashTimer = 0.15f;
-            madeline.IsDashing = true;
-            madeline.CanDash = false;
-        }
-
-        if (madeline.IsDashing) {
-            if (madeline.FacingDirX == 1) {
-                madeline.VelocityX += 400 * dt;
-                madeline.DashTimer -= dt;
-                
-            }
-
-            if (madeline.FacingDirX == -1) {
-                madeline.VelocityX -= 400 * dt;
-                madeline.DashTimer -= dt;
-            }
+// Hena el strawberry count at the top right of the game
+int countStrawberries() {
+int collected = 0; 
+    for (int i = 0; i < strawberryCount; i++) {
+        if (strawberries[i].IsCollected){
+            collected++;
         }
     }
+    return collected;
+}
+
+// Draws the HUD: deaths and room on the top left, strawberries and score on the top right
+void drawHud(RenderWindow& window) {
+    float leftX  = TILE + 6;                     // just inside the left wall
+    float rightX = (COLS - 1) * TILE - 100;      // just inside the right wall
+    float line1Y = TILE + 6;                     // just under the top wall
+    float line2Y = line1Y + ICON_SIZE + 4;       // second line, under the first icon
+    float gap    = ICON_SIZE + 6;                // space from an icon to its number
+
+    // top left: deaths
+    drawIcon(window, iconDeaths, leftX, line1Y);
+    drawTextAt(window, to_string(madeline.DeathCount), leftX + gap, line1Y, 20, Color::White);
+
+    // top right: strawberries collected this run
+    drawIcon(window, iconStrawberry, rightX, line1Y);
+    drawTextAt(window, to_string(countStrawberries()), rightX + gap, line1Y, 20, Color::White);
+
+    // top left, second line: room number (rooms start at 0, so +1)
+    drawIcon(window, iconRooms, leftX, line2Y);
+    drawTextAt(window, to_string(currentRoom + 1), leftX + gap, line2Y, 20, Color::White);
+
+    // top right, second line: score
+    drawIcon(window, iconBest, rightX, line2Y);
+    drawTextAt(window, to_string(madeline.Score), rightX + gap, line2Y, 20, Color::White);
+}
+
+// el pause menu: el game mestany wara, w fo2eh shasha soda nos shafafa w el buttons
+void drawPauseMenu(RenderWindow& window) {
+    // 1) nersem el game w el HUD zay ma homa (mesh bey-update, bas byetrsem)
+    rendering(window);
+    drawHud(window);
+
+    // 2) mostateel eswed nos shafaf 3ala el shasha kollaha
+    RectangleShape overlay(Vector2f(COLS * TILE, ROWS * TILE));
+    overlay.setFillColor(Color(0, 0, 0, 150));   // 150 = nos shafaf (0 shafaf khales, 255 mesh shafaf)
+    window.draw(overlay);
+
+    // 3) el title w el buttons
+    drawTextCentered(window, "PAUSED", 90, 48, Color(255, 220, 120));
+    drawButton(window, btnResume);
+    drawButton(window, btnRestart);
+    drawButton(window, btnMainMenu);
+    drawTextCentered(window, "Tab = resume    Esc = main menu", BTN_Y + 220, 18, Color(150, 160, 200));
 }
