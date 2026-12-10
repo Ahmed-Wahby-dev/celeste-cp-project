@@ -9,21 +9,14 @@ using namespace sf;
 //keda keda we7na bneshta8al han8ayarhom bas f 7etathom fel code mesh hena
 
 //=======CONSTANTS========= (all values set to min said in pdf of project idea)
-const int ROWS = 17;
-const int COLS = 30;
+const int ROWS = 15;
+const int COLS = 24;
 const int TILE = 32;
 const int NUM_ROOMS = 3;
 const int MAX_PLAYERS = 10;
 const int MAX_STRAWBERRIES = 8;
-const int MAX_CRYSTALS = 6; 
-const float JUMP_SPEED = 435;        //eljump el3adya
-const float SPRING_MULTIPLIER = 1.5;   //spring ht5ly el jump *1.5
-const float PIXEL_SCALE = 4;
-const float MADELINE_SCALE = 3;
-const float BTN_W = 220, BTN_H = 50;
-const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
-const float BTN_Y = 200;                          // first button's y
-
+const int MAX_CRYSTALS = 6;  
+const int DASH_DURATION = 0.15f; 
  
 
 // ---- Structs (fields as in the PDF) ----
