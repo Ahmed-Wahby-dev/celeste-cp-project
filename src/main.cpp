@@ -22,7 +22,7 @@ const float MADELINE_SCALE = 3;
 const float BTN_W = 220, BTN_H = 50;
 const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
-
+const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
  
 
 // ---- Structs (fields as in the PDF) ----
@@ -195,6 +195,7 @@ void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
 int countStrawberries();
+void drawWinScreen(RenderWindow& window);
 
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
@@ -292,8 +293,15 @@ int main() {
                     nameMessage = "";
                     state = "name_entry";
                 }
+
+
+
             }
-        }   // <-- the event loop ends HERE
+                // Enter fel win screen -> el leaderboard
+                else if (state == "win" && event.type == Event::KeyPressed && event.key.code == Keyboard::Enter) {
+                    state = "leaderboard";
+                }
+        }   
 
         // game logic runs only while playing
         if (state == "playing") {
@@ -302,7 +310,6 @@ int main() {
             handleSpringsAndCrystals();
             handleHazardsStrawberriesAndExit();
         }
-
         // draw the active screen
         window.clear(Color(10, 10, 10));
         if (state == "menu")             mainMenu(window);
@@ -314,7 +321,9 @@ int main() {
             drawHud(window);
         }
         else if (state == "paused")      drawPauseMenu(window);
+        else if (state == "win")         drawWinScreen(window);
         window.display();
+
     }   
 
     return 0;
@@ -368,26 +377,49 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
 }
 
 void initRooms() {
+    // Room 1: tutorial — jump the spikes, try the spring, climb the steps to the exit
     const char* room0[ROWS] = {
-        "..............................",
-        "..............................",
-        "..............................",
-        "..............................",
-        "..............................",
-        "..............................",
-        "..............................",
-        "..............................",
-        "............................E.",
-        ".........................####.",
-        "...........................##.",
-        "........B.........#####.......",
-        "...........####...#####.......",
-        "...........####.....C.........",
-        "..............................",
-        "..P....S...........^^^........",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#....B......................E#",
+        "#........................#####",
+        "#...............B............#",
+        "#...................####.....#",
+        "#............................#",
+        "#.............####...........#",
+        "#.P..S...^^^..####...........#",
         "##############################"
     };
 
+    // Room 2: hop over the spike pits on the pillars, use the spring, then climb left to the exit
+    const char* room1[ROWS] = {
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#...E.......B................#",
+        "#..#####.....................#",
+        "#............................#",
+        "#..........####..............#",
+        "#............................#",
+        "#.................####.......#",
+        "#............................#",
+        "#..........B.............#####",
+        "#.............C..............#",
+        "#............................#",
+        "#..........##...##...........#",
+        "#.P.....^^^##^^^##^^..S......#",
+        "##############################"
+    };
+
+    // ---- copy room 0 ----
     rooms[0].RoomID = 0;
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -395,6 +427,18 @@ void initRooms() {
             if (room0[r][c] == 'P') {            //da kda el madeline
                 rooms[0].SpawnX = c * TILE;
                 rooms[0].SpawnY = r * TILE;
+            }
+        }
+    }
+
+    // ---- copy room 1 ----
+    rooms[1].RoomID = 1;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            rooms[1].Grid[r][c] = room1[r][c];
+            if (room1[r][c] == 'P') {
+                rooms[1].SpawnX = c * TILE;
+                rooms[1].SpawnY = r * TILE;
             }
         }
     }
@@ -460,7 +504,7 @@ void loadRoom (int roomID) {
 
 void rendering(RenderWindow& window){
     //render Room
-    window.draw(bgSprite[0]);
+    window.draw(bgSprite[currentRoom]);
     RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -682,6 +726,26 @@ void handleHazardsStrawberriesAndExit(){
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
+            // handling el exit 'E'
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            if (getTileAt(r, c) == 'E' && touches(c * TILE, r * TILE)) {
+
+                // nesaggel en el player 5allas el room di
+                if (currentRoom + 1 > players[currentPlayer].RoomsCleared) {
+                    players[currentPlayer].RoomsCleared = currentRoom + 1;
+                }
+
+                if (currentRoom + 1 < ROOMS_READY) {
+                    loadRoom(currentRoom + 1);   // nro7 lel room elly ba3daha
+                }
+                else {
+                    state = "win";       // 5allas kol el rooms
+                }
+                return;
+            }
+        }
+    }
 
      }
 
@@ -698,7 +762,7 @@ void handleHazardsStrawberriesAndExit(){
 
 void respawnPlayer(int roomID){
     madeline.X = rooms[roomID].SpawnX;
-    madeline.Y = rooms[roomID].SpawnY;
+    madeline.Y = rooms[roomID].SpawnY + TILE - madeline.height;
     madeline.VelocityX = 0;
     madeline.VelocityY = 0;
     madeline.DashTimer = 0;
@@ -1109,4 +1173,27 @@ void drawPauseMenu(RenderWindow& window) {
     drawButton(window, btnRestart);
     drawButton(window, btnMainMenu);
     drawTextCentered(window, "Tab = resume    Esc = main menu", BTN_Y + 220, 18, Color(150, 160, 200));
+}
+// el winning screen: btzhar lama el player y5allas kol el rooms
+void drawWinScreen(RenderWindow& window) {
+    float centerX = COLS * TILE / 2.f;
+
+    drawTextCentered(window, "YOU WIN!", 60, 64, Color(255, 220, 120));
+    drawTextCentered(window, "Well done, " + players[currentPlayer].Name + "!", 150, 26, Color::White);
+
+    // el stats bta3et el game da: kol wa7da icon w ganbaha el rakam
+    float statsY = 210;
+    float gap = ICON_SIZE + 8;   // el masafa ben el icon w el rakam
+
+    drawIcon(window, iconStrawberry, centerX - 200, statsY);
+    drawTextAt(window, to_string(countStrawberries()), centerX - 200 + gap, statsY, 22, Color::White);
+
+    drawIcon(window, iconDeaths, centerX - 50, statsY);
+    drawTextAt(window, to_string(madeline.DeathCount), centerX - 50 + gap, statsY, 22, Color::White);
+
+    drawIcon(window, iconBest, centerX + 100, statsY);
+    drawTextAt(window, to_string(players[currentPlayer].BestScore), centerX + 100 + gap, statsY, 22, Color::White);
+
+    // label badal el buttons
+    drawTextCentered(window, "Press Enter to see the leaderboard", 320, 22, Color(150, 160, 200));
 }
