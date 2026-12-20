@@ -1208,7 +1208,6 @@ void drawWinScreen(RenderWindow& window) {
     drawTextCentered(window, "Press Enter to see the leaderboard", 320, 22, Color(150, 160, 200));
 }
 
-
 void handleDash(float dt) {
     bool shiftPressed = Keyboard::isKeyPressed(Keyboard::LShift);
     if (shiftPressed && !shiftWasPressed) {
