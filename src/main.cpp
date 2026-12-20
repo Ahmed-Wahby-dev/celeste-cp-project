@@ -1,6 +1,7 @@
 #include <SFML/Graphics.hpp>
 #include <string>
 #include <iostream>
+#include <cmath>
 using namespace std;
 using namespace sf;
 
@@ -22,6 +23,7 @@ const float MADELINE_SCALE = 3;
 const float BTN_W = 220, BTN_H = 50;
 const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
+const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
  
 
@@ -38,7 +40,8 @@ struct Madeline {
     float X, Y;
     float width, height;
     float VelocityX, VelocityY;
-    int DashTimer;
+    float DashDirX, DashDirY;
+    float DashTimer;
     int FacingDirX, FacingDirY;
     int DeathCount;
     int Score;
@@ -100,6 +103,7 @@ string typedName = "";      //el esm elly el player bykteb fih
 string nameMessage = "";    //error message ta7t el box (masalan "Name can't be empty")
 int currentPlayer = -1;     //index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
+bool shiftWasPressed = false;    // da variable bst5dmo 3lshan a check abl el dashing
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
 Button btnStart       = {"Start Game",  BTN_X, BTN_Y,       BTN_W, BTN_H};
@@ -170,7 +174,7 @@ bool touchingspikes();
 void updateMovement(float dt);
 void handleWallCollisions();
 void handleVerticalCollisions();
-void handleDash();
+void handleDash(float dt);
 void handleSpringsAndCrystals();
 void handleHazardsStrawberriesAndExit();
 void respawnPlayer(int roomID);
@@ -643,24 +647,30 @@ bool isSolid(int x, int y){
 void updateMovement(float dt) {
     const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
-    madeline.VelocityX = 0;
     checkIsOnGround();
     
-    //Reading Input
-
-    if (Keyboard::isKeyPressed(Keyboard::A)) {
-        madeline.VelocityX = -200;
-    }
-    if (Keyboard::isKeyPressed(Keyboard::D))
-    {
-        madeline.VelocityX = 200;
-    }
-
-    if (Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
-        madeline.VelocityY = -JUMP_SPEED;
-    }
+    handleDash(dt);
     
-    madeline.VelocityY += gravity * dt;
+    if (!madeline.IsDashing) {
+        madeline.VelocityX = 0;
+
+        //Reading Input
+
+        if (Keyboard::isKeyPressed(Keyboard::A)) {
+            madeline.VelocityX = -200;
+        }
+        if (Keyboard::isKeyPressed(Keyboard::D))
+        {
+            madeline.VelocityX = 200;
+        }
+
+        if (Keyboard::isKeyPressed(Keyboard::W) && madeline.IsOnGround) {
+            madeline.VelocityY = -435;
+        }
+        
+        madeline.VelocityY += gravity * dt;
+        
+    }
     
     // Updating the X position after taking user's input
 
@@ -1196,4 +1206,57 @@ void drawWinScreen(RenderWindow& window) {
 
     // label badal el buttons
     drawTextCentered(window, "Press Enter to see the leaderboard", 320, 22, Color(150, 160, 200));
+}
+
+void handleDash(float dt) {
+    bool shiftPressed = Keyboard::isKeyPressed(Keyboard::LShift);
+    if (shiftPressed && !shiftWasPressed) {
+        if (madeline.CanDash && !madeline.IsDashing) {
+
+            madeline.DashDirX = 0;
+            madeline.DashDirY = 0;
+
+            if (Keyboard::isKeyPressed(Keyboard::D))
+                madeline.DashDirX = 1;
+
+            else if (Keyboard::isKeyPressed(Keyboard::A))
+                madeline.DashDirX = -1;
+
+            if (Keyboard::isKeyPressed(Keyboard::W))
+                madeline.DashDirY = -1;
+
+            
+            if (madeline.DashDirX == 0 &&
+                madeline.DashDirY == 0) {
+                madeline.DashDirX = 1;
+            }
+
+            // unit vector
+            float length = sqrt(
+                madeline.DashDirX * madeline.DashDirX +
+                madeline.DashDirY * madeline.DashDirY
+            );
+
+            madeline.DashDirX /= length;
+            madeline.DashDirY /= length;
+
+            madeline.DashTimer = DASH_DURATION;
+            madeline.IsDashing = true;
+            madeline.CanDash = false;
+        }
+    }
+    shiftWasPressed = shiftPressed;
+    if (madeline.IsDashing) {
+        madeline.VelocityX = madeline.DashDirX * 700;
+        madeline.VelocityY = madeline.DashDirY * 700;
+
+        madeline.DashTimer -= dt;
+
+        if (madeline.DashTimer <= 0) {
+            madeline.IsDashing = false;
+
+            madeline.VelocityX = 0;
+            madeline.VelocityY = 0;
+        }
+    }
 }
