@@ -664,7 +664,7 @@ void updateMovement(float dt) {
             madeline.VelocityX = 200;
         }
 
-        if (Keyboard::isKeyPressed(Keyboard::W) && madeline.IsOnGround) {
+        if (Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
             madeline.VelocityY = -435;
         }
         
@@ -723,6 +723,7 @@ void handleSpringsAndCrystals(){
 
                 madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
                 madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
+                madeline.CanDash = true;
             }
         }
     }
