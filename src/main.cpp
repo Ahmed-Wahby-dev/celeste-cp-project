@@ -145,6 +145,11 @@ const float FRAME_TIME = 0.08f;   // seconds per frame
 bool isRunning = false;
 int animFrame = 0;
 float animTimer = 0.f;
+// dash frames (in madeline_dash.png)
+const int DASH_FRAMES = 3;
+const int DASH_W = 24;           // every dash frame is 24 px wide
+const int DASH_SIDE_TOP = 20;    // row for left / right / diagonal dashes
+const int DASH_UP_TOP = 40;      // row for a straight up dash
 //=======RocksSprites========
 IntRect rockTiles[16] = {
     IntRect(480,240,8,8),
@@ -352,14 +357,14 @@ int main() {
 
 bool loadMadelineImages() {
     redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
-    blueTexture.loadFromFile("../assets/madeline_blue.png");
+    blueTexture.loadFromFile("../assets/madeline_dash.png");
 
     if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
         cout << "Failed to load TEXTURE_ATLAS.png\n";
         return false;
     }
 
-    if (!blueTexture.loadFromFile("../assets/madeline_blue.png")) {
+    if (!blueTexture.loadFromFile("../assets/madeline_dash.png")) {
         cout << "Failed to load madeline_blue.png\n";
         return false;
     }
@@ -596,24 +601,44 @@ void rendering(RenderWindow& window){
         window.draw(gem);
     }
 
-   IntRect rect;
-if (madeline.IsDashing) {
-    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
-    rect = madelineSprite.getTextureRect();
-} else {
-    madelineSprite.setTexture(redTexture);
-    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
-    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+       // ---- Madeline ----
+    // blue hair = dash is used, normal hair = dash is ready
+    setMadelineColor(madeline.IsDashing || !madeline.CanDash);
+
+    IntRect rect;
+    float dashTime = DASH_DURATION - madeline.DashTimer;   // seconds since the dash started
+    if (madeline.IsDashing) {
+        int dashFrame = dashTime / DASH_DURATION * DASH_FRAMES;   // 0, 1, 2
+        if (dashFrame >= DASH_FRAMES) dashFrame = DASH_FRAMES - 1;
+
+        int top = DASH_SIDE_TOP;
+        if (madeline.DashDirX == 0) top = DASH_UP_TOP;
+        rect = IntRect(dashFrame * DASH_W, top, DASH_W, FRAME_H);
+    }
+    else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+
     madelineSprite.setTextureRect(rect);
-}
+    madelineSprite.setOrigin(rect.width / 2.f, rect.height);
+    madelineSprite.setScale(MADELINE_SCALE * madeline.FacingDirX, MADELINE_SCALE);
 
-float scale = MADELINE_SCALE;
-if (madeline.IsDashing) scale = (FRAME_H * MADELINE_SCALE) / rect.height;
-madelineSprite.setOrigin(rect.width / 2.f, rect.height);
-madelineSprite.setScale(scale * madeline.FacingDirX, scale);
-madelineSprite.setPosition(madeline.X + madeline.width / 2.f, madeline.Y + madeline.height);
+    float drawX = madeline.X + madeline.width / 2.f;
+    float drawY = madeline.Y + madeline.height;
 
-window.draw(madelineSprite);
+    // trail: 3 faded copies behind her while dashing
+    if (madeline.IsDashing) {
+        for (int i = 3; i >= 1; i--) {
+            float back = i * 32;                      // how far behind her, in pixels
+            if (back > dashTime * 700) continue;      // she has not moved that far yet
+            madelineSprite.setColor(Color(120, 190, 255, 220 - i * 50));
+            madelineSprite.setPosition(drawX - madeline.DashDirX * back, drawY - madeline.DashDirY * back);
+            window.draw(madelineSprite);
+        }
+        madelineSprite.setColor(Color::White);        // back to normal colours
+    }
+
+    madelineSprite.setPosition(drawX, drawY);
+    window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
