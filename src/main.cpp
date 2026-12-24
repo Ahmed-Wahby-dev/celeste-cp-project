@@ -150,6 +150,20 @@ const int DASH_FRAMES = 3;
 const int DASH_W = 24;           // every dash frame is 24 px wide
 const int DASH_SIDE_TOP = 20;    // row for left / right / diagonal dashes
 const int DASH_UP_TOP = 40;      // row for a straight up dash
+//=======ROOM OBJECTS (objects.png)=========
+Texture objectTexture;
+Sprite objectSprite;
+const float OBJECT_SCALE = 2;    // 16 px picture -> 32 px TILE
+const IntRect BERRY_RECT(0, 0, 16, 16);
+const IntRect CRYSTAL_RECT(16, 0, 16, 16);
+const IntRect CRYSTAL_USED_RECT(32, 0, 16, 16);
+const IntRect SPIKE_RECT(48, 0, 16, 16);
+const IntRect SPRING_RECT(64, 0, 16, 16);
+const IntRect SPRING_UP_RECT(80, 0, 16, 16);
+const int FLAG_FRAMES = 4;               // flag frames are 16x32, in the row at top = 16
+const float FLAG_FRAME_TIME = 0.15f;     // seconds per flag frame
+float objectTime = 0;                    // seconds played, moves the flag, strawberries and crystals
+float springTimer = 0;                   // more than 0 = the spring is stretched
 //=======RocksSprites========
 IntRect rockTiles[16] = {
     IntRect(480,240,8,8),
@@ -180,6 +194,7 @@ void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
 void rendering(RenderWindow& window);
+void drawObject(RenderWindow& window, IntRect rect, float x, float y);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
 char getTileAt(int x, int y);
@@ -382,6 +397,12 @@ bool loadTileAtlas() {
     }
     tileSprite.setTexture(atlasTexture);
     tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
+    if (!objectTexture.loadFromFile("../assets/objects.png")) {
+        cout << "Failed to load objects.png\n";
+        return false;
+    }
+    objectSprite.setTexture(objectTexture);
+    objectSprite.setScale(OBJECT_SCALE, OBJECT_SCALE);
         for (int i = 0; i < 3; i++) {
         if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
             cout << "Failed to load bg" << i << ".png\n";
@@ -528,10 +549,16 @@ void loadRoom (int roomID) {
     madeline.IsDashing = false;
 }
 
+// draws one picture from objects.png with its top left corner at (x, y)
+void drawObject(RenderWindow& window, IntRect rect, float x, float y) {
+    objectSprite.setTextureRect(rect);
+    objectSprite.setPosition(x, y);
+    window.draw(objectSprite);
+}
+
 void rendering(RenderWindow& window){
     //render Room
     window.draw(bgSprite[currentRoom]);
-    RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
@@ -559,48 +586,36 @@ void rendering(RenderWindow& window){
                 continue;
             }
             else if (currentTileChar == '^') {
-                tile.setFillColor(Color(255, 0, 0)); //spikes
-            } 
-            else if (currentTileChar == 'S') {
-                tile.setFillColor(Color(255, 165, 0)); //spring
-            } 
-            else if (currentTileChar == 'E') {
-                tile.setFillColor(Color(0, 0, 255)); //exit
-            } 
-            else {
-                continue; //empty space
+                drawObject(window, SPIKE_RECT, c * TILE, r * TILE);
             }
-            tile.setPosition(c * TILE, r * TILE);
-            window.draw(tile);
+            else if (currentTileChar == 'S') {
+                if (springTimer > 0) drawObject(window, SPRING_UP_RECT, c * TILE, r * TILE);
+                else                 drawObject(window, SPRING_RECT, c * TILE, r * TILE);
+            }
+            else if (currentTileChar == 'E') {
+                int flagFrame = (int)(objectTime / FLAG_FRAME_TIME) % FLAG_FRAMES;   // 0, 1, 2, 3
+                IntRect flagRect(flagFrame * 16, 16, 16, 32);
+                drawObject(window, flagRect, c * TILE, (r - 1) * TILE);   // 2 tiles tall, so start 1 tile higher
+            }
         }
     }
 
-    //render srawberries
-    CircleShape berry(TILE / 3);
-    berry.setFillColor(Color::Red);
+    // strawberries and crystals float up and down by 3 pixels
+    int floatY = sin(objectTime * 3) * 3;
+
+    //render strawberries
     for (int i = 0; i < strawberryCount; i++) {
         if (strawberries[i].RoomID != currentRoom) continue;
         if (strawberries[i].IsCollected) continue;
-        berry.setPosition(strawberries[i].X + 5, strawberries[i].Y + 5);
-        window.draw(berry);
+        drawObject(window, BERRY_RECT, strawberries[i].X, strawberries[i].Y + floatY);
     }
 
     //render dash crystals
-    RectangleShape gem(Vector2f(TILE / 2, TILE / 2));
-    gem.setRotation(45);
     for (int i = 0; i < crystalCount; i++) {
         if (crystals[i].RoomID != currentRoom) continue;
-
-        if (crystals[i].IsActive) {
-            gem.setFillColor(Color::Green);
-        }
-        else {
-            gem.setFillColor(Color(0, 255, 0, 60));     // faded while it respawns
-        }
-        gem.setPosition(crystals[i].X + TILE / 2, crystals[i].Y + 4);
-        window.draw(gem);
+        if (crystals[i].IsActive) drawObject(window, CRYSTAL_RECT, crystals[i].X, crystals[i].Y + floatY);
+        else                      drawObject(window, CRYSTAL_USED_RECT, crystals[i].X, crystals[i].Y);   // outline while it respawns
     }
-
        // ---- Madeline ----
     // blue hair = dash is used, normal hair = dash is ready
     setMadelineColor(madeline.IsDashing || !madeline.CanDash);
@@ -768,6 +783,7 @@ void handleSpringsAndCrystals(){
             if (getTileAt(r, c) == 'S' && touches(c * TILE, r * TILE) && madeline.VelocityY >= 0) {
 
                 madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
+                springTimer = 0.2f;   // show the stretched spring for 0.2 seconds
                 madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
                 madeline.CanDash = true;
             }
@@ -839,6 +855,8 @@ void respawnPlayer(int roomID){
 
 
 void updateAnimation(float dt) {
+    objectTime += dt;
+    springTimer -= dt;
     if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
     if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
 
