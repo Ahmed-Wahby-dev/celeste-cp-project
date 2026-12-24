@@ -709,6 +709,10 @@ void updateMovement(float dt) {
     // Updating madeline.IsOnGround after the last position in this frame
 
     checkIsOnGround();
+
+    if (madeline.IsOnGround && !madeline.IsDashing){
+        madeline.CanDash = true;
+    }
 }
 
 
