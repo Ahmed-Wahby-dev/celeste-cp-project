@@ -1245,10 +1245,13 @@ void handleDash(float dt) {
             if (Keyboard::isKeyPressed(Keyboard::W))
                 madeline.DashDirY = -1;
 
+            if (Keyboard::isKeyPressed(Keyboard::S))
+                madeline.DashDirY = 1;
+
             
             if (madeline.DashDirX == 0 &&
                 madeline.DashDirY == 0) {
-                madeline.DashDirX = 1;
+                madeline.DashDirX = madeline.FacingDirX;
             }
 
             // unit vector
