@@ -2,6 +2,7 @@
 #include <string>
 #include <iostream>
 #include <cmath>
+#include <cstdlib> //for using the rand() in the death particles generator
 using namespace std;
 using namespace sf;
 
@@ -73,6 +74,15 @@ struct Button {
     string label;
     float X, Y, Width, Height;
 };
+/* ghoneim. dah el death particle 
+(using float as datatypes betkhaly el transition as smooth as possible) 
+*/
+struct Particle {
+    float X, Y;                  // 1: the position.
+    float VelocityX, VelocityY;  // 2: the speed horizontally and vertically.
+    float Life;                  // 3: the seconds before the particle disappears.
+    bool IsActive;               // 4: if the particle is flying or not (bool because it is yes or no)
+};
 
 //=======GLOBAL VARIABLES=========
 
@@ -91,6 +101,8 @@ Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
 Madeline madeline;
 int currentRoom = 0;
+const int MAX_PARTICLES = 40; //ghoneim death particles 
+Particle particles[MAX_PARTICLES];
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
@@ -198,6 +210,9 @@ void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
+void spawnDeathParticles(float x, float y);   // start the death burst at (x, y)
+void updateParticles(float dt);               // move the drops every frame
+void drawParticles(RenderWindow& window);     // draw the drops
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
 
@@ -313,6 +328,7 @@ int main() {
             updateAnimation(dt);
             handleSpringsAndCrystals();
             handleHazardsStrawberriesAndExit();
+            updateParticles(dt);
         }
         // draw the active screen
         window.clear(Color(10, 10, 10));
@@ -322,6 +338,7 @@ int main() {
         else if (state == "leaderboard") drawLeaderboard(window);
         else if (state == "playing"){
             rendering(window);
+            drawParticles(window);
             drawHud(window);
         }
         else if (state == "paused")      drawPauseMenu(window);
@@ -664,7 +681,7 @@ void updateMovement(float dt) {
             madeline.VelocityX = 200;
         }
 
-        if (Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
+        if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
             madeline.VelocityY = -435;
         }
         
@@ -737,6 +754,7 @@ void handleHazardsStrawberriesAndExit(){
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
+    } // wahby check ana zawedt braces 3alashan lama yeegy ye7seb el strawberries ye7sebha lewa7daha 3alashan law mafeesh braces msh haykamel el loops (claude) 
             // handling el exit 'E'
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -758,16 +776,17 @@ void handleHazardsStrawberriesAndExit(){
         }
     }
 
-     }
+
 
     // handling spikes and falling out of the room
     if (touchingspikes() || isoutofbounds()) {
+        spawnDeathParticles(madeline.X, madeline.Y);
         respawnPlayer(currentRoom);
         cout << "Deaths: " << madeline.DeathCount << "\n";
         return;
     }
 }
-    //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
+    //lesa fadel el room transition aw el exit w momken n2asem
     //w n5ally kol wa7da function 3ashan yeb2a andaf azon
 
 
@@ -1259,5 +1278,44 @@ void handleDash(float dt) {
             madeline.VelocityX = 0;
             madeline.VelocityY = 0;
         }
+    }
+}
+// turns on every drop at (x, y) with a random speed, so they spray out
+void spawnDeathParticles(float x, float y) {
+for (int i = 0; i < MAX_PARTICLES; i++) {
+    particles[i].X = x + madeline.width / 2;
+    particles[i].Y = y + madeline.height / 2;
+
+    particles[i].VelocityX = rand() % 401 - 200;
+    particles[i].VelocityY = - (rand() % 301) - 100;
+    
+    particles[i].Life = 0.5 + (rand() % 50) / 100.0;
+    particles[i].IsActive = true;
+    }
+}
+// moves every active drop: gravity, position, and counting down its life
+void updateParticles(float dt) {
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        if (!particles[i].IsActive) continue;          // skip drops that are off
+        //the dt which is the frame betet7arak 1/60 seconds per frame so we use that in our movements
+        particles[i].VelocityY += 900 * dt;            // gravity pulls it down a bit more each frame
+        particles[i].X += particles[i].VelocityX * dt; // move sideways by this frame's share
+        particles[i].Y += particles[i].VelocityY * dt; // move up/down by this frame's share
+
+        particles[i].Life -= dt;                       // this frame's time is used up
+        if (particles[i].Life <= 0) {
+            particles[i].IsActive = false;             // time's up: this drop disappears
+        }
+    }
+}
+// draws every active drop as a small red square
+void drawParticles(RenderWindow& window) {
+    RectangleShape drop(Vector2f(4, 4));          // one 4x4 square, reused for every drop
+    drop.setFillColor(Color(170, 0, 0));          // dark blood red
+
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        if (!particles[i].IsActive) continue;     // skip drops that are off
+        drop.setPosition(particles[i].X, particles[i].Y);   // move the square to this drop
+        window.draw(drop);                                  // draw it there
     }
 }
