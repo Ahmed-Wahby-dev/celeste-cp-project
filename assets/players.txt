@@ -1,0 +1,10 @@
+omar
+200 0 2 2 0
+ahmed
+200 0 3 0 0
+yassin
+150 0 2 1 0
+mohamed
+150 0 1 3 0
+abdullah
+100 0 1 2 0
