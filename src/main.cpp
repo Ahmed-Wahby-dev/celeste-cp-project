@@ -245,6 +245,7 @@ void submitName();
 void drawNameExists(RenderWindow& window);
 void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color);
 bool loadIcons();
+void drawRock(RenderWindow& window, int r, int c, float shakeX);
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
 void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
@@ -607,6 +608,32 @@ void drawObject(RenderWindow& window, IntRect rect, float x, float y) {
     window.draw(objectSprite);
 }
 
+void drawRock(RenderWindow& window, int r, int c, float shakeX) {
+    int index = 0;
+    if (isRockAt(r - 1, c)) index += 1;   // up
+    if (isRockAt(r + 1, c)) index += 2;   // down
+    if (isRockAt(r, c - 1)) index += 4;   // left
+    if (isRockAt(r, c + 1)) index += 8;   // right
+    IntRect rect = rockTiles[index];
+    if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
+    else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
+    tileSprite.setTextureRect(rect);
+
+    // inner corners: replace the tile picked above when a diagonal is empty
+    if (index == 15) {
+        if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
+        else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
+        else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
+        else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
+    }
+
+    tileSprite.setPosition(c * TILE, r * TILE);
+    window.draw(tileSprite);
+    
+    tileSprite.setPosition(c * TILE + shakeX, r * TILE);
+    window.draw(tileSprite);
+}
+
 void rendering(RenderWindow& window){
     //render Room
     window.draw(bgSprite[currentRoom]);
@@ -614,26 +641,7 @@ void rendering(RenderWindow& window){
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
             if (currentTileChar == '#') {
-                int index = 0;
-                if (isRockAt(r - 1, c)) index += 1;   // up
-                if (isRockAt(r + 1, c)) index += 2;   // down
-                if (isRockAt(r, c - 1)) index += 4;   // left
-                if (isRockAt(r, c + 1)) index += 8;   // right
-                IntRect rect = rockTiles[index];
-                if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
-                else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
-                tileSprite.setTextureRect(rect);
-
-                // inner corners: replace the tile picked above when a diagonal is empty
-                if (index == 15) {
-                    if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
-                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
-                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
-                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
-                }
-
-                tileSprite.setPosition(c * TILE, r * TILE);
-                window.draw(tileSprite);
+                drawRock(window, r, c, 0); //0 yeb2a not X aw shaking ya3ny
                 continue;
             }
             else if (currentTileChar == '^') {
@@ -680,8 +688,11 @@ void rendering(RenderWindow& window){
             if (crumbles[i].Timer % 4 < 2) shakeX = -2;
             else                           shakeX = 2;
         }
-        crumbleBlock.setPosition(crumbles[i].X + shakeX, crumbles[i].Y);
-        window.draw(crumbleBlock);
+        int r = crumbles[i].Y / TILE;
+        int c = crumbles[i].X / TILE;
+        // tileSprite.setColor(Color(255, 200, 170)); //orange tint fel crumbling platforms
+        drawRock(window, r, c, shakeX);
+        // tileSprite.setColor(Color::White); 
     }
 
        // ---- Madeline ----
@@ -730,7 +741,7 @@ char getTileAt(int x, int y){
 }
 bool isRockAt(int r, int c) {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
-    return getTileAt(r, c) == '#';
+    return getTileAt(r, c) == '#' || getTileAt(r, c) == 'X';
 }
 // 3amalt changes baseeta 3lshan el collision yb2a 3ala asas el size bta3 madeline msh 3ala asas el tile size
 bool touches(float x, float y) {
