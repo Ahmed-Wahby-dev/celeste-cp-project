@@ -26,7 +26,7 @@ const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
- 
+const float MAX_STAMINA = 100;
 
 // ---- Structs (fields as in the PDF) ----
 struct PlayerRecord {
@@ -48,6 +48,9 @@ struct Madeline {
     int Score;
     bool CanDash, IsDashing;
     bool IsOnGround;
+    bool IsClimbing;
+    bool IsTouchingWall;
+    float Stamina;
 };
 
 struct Strawberry {
@@ -235,6 +238,7 @@ void updateParticles(float dt);               // move the drops every frame
 void drawParticles(RenderWindow& window);     // draw the drops
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
+void drawStaminaBar(RenderWindow& window);
 
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
@@ -547,6 +551,8 @@ void loadRoom (int roomID) {
     madeline.Score = 0; //per room
     madeline.CanDash = true;
     madeline.IsDashing = false;
+    madeline.Stamina = MAX_STAMINA;
+    madeline.IsClimbing = false;
 }
 
 // draws one picture from objects.png with its top left corner at (x, y)
@@ -721,11 +727,22 @@ void updateMovement(float dt) {
             madeline.VelocityX = 200;
         }
 
-        if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
-            madeline.VelocityY = -435;
+        if (madeline.IsTouchingWall && Keyboard::isKeyPressed(Keyboard::W)) {
+
+            madeline.IsClimbing = true;
+            madeline.VelocityY = -150;
+
         }
-        
-        madeline.VelocityY += gravity * dt;
+        else {
+
+            madeline.IsClimbing = false;
+
+            if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
+                madeline.VelocityY = -435;
+            }
+
+            madeline.VelocityY += gravity * dt;
+}
         
     }
     
@@ -752,6 +769,9 @@ void updateMovement(float dt) {
 
     if (madeline.IsOnGround && !madeline.IsDashing){
         madeline.CanDash = true;
+    }
+    if(madeline.IsOnGround) {
+        madeline.Stamina = MAX_STAMINA;
     }
 }
 
@@ -851,6 +871,8 @@ void respawnPlayer(int roomID){
     }
     madeline.CanDash = true;
     madeline.IsDashing = false;
+    madeline.Stamina = MAX_STAMINA;
+
 }
 
 
@@ -897,7 +919,7 @@ void checkIsOnGround() {
 }
 
 void handleWallCollisions() {
-
+    madeline.IsTouchingWall = false;
     // Handling right wall collisions (Vx > 0)
 
     if(madeline.VelocityX > 0) {
@@ -908,6 +930,7 @@ void handleWallCollisions() {
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
         if(isSolid(topRow, Col) || isSolid(midRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.IsTouchingWall = true;
             madeline.X = Col * TILE - madeline.width;
             madeline.VelocityX = 0;
         }
@@ -924,11 +947,35 @@ void handleWallCollisions() {
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
         if (isSolid(topRow, Col) || isSolid(bottomRow, Col) || isSolid(midRow, Col)) {
+            madeline.IsTouchingWall = true;
             madeline.X = (Col + 1) * TILE;
             madeline.VelocityX = 0;
         }
 
     }
+
+    if (madeline.VelocityX == 0) {
+
+        int Col;
+
+        if (madeline.FacingDirX == 1) {
+            Col = (madeline.X + madeline.width) / TILE;
+        }
+        else {
+            Col = madeline.X / TILE - 1;
+        }
+
+        int topRow = madeline.Y / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if (isSolid(topRow, Col) ||
+            isSolid(midRow, Col) ||
+            isSolid(bottomRow, Col)) {
+
+            madeline.IsTouchingWall = true;
+        }
+}
 }
 
 
@@ -1368,4 +1415,24 @@ void drawParticles(RenderWindow& window) {
         drop.setPosition(particles[i].X, particles[i].Y);   // move the square to this drop
         window.draw(drop);                                  // draw it there
     }
+}
+
+
+// wall climbing wel stamina 
+
+
+
+
+
+// Stamina Bar
+
+void drawStaminaBar(RenderWindow& window) {
+    drawTextCentered(window, "Stamina", 120, 36, Color::White);
+
+    RectangleShape box(Vector2f(320, 50));
+    box.setPosition((COLS * TILE - 320) / 2.f, 190);
+    box.setFillColor(Color(20, 20, 40));
+    box.setOutlineColor(Color(234, 239, 29));
+    box.setOutlineThickness(3);
+    window.draw(box);
 }
