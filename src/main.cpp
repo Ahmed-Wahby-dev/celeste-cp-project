@@ -27,9 +27,6 @@ const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
-const int MAX_CRUMBLES = 10;           // max el crumble tiles elly momken yeb2o fel room wa7da
-const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
-const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
  
 
 struct PlayerRecord {
@@ -68,14 +65,6 @@ struct DashCrystal {
     int RespawnTimer;
 };
 
-struct CrumblePlatform {
-    int RoomID;
-    float X, Y;
-    int State;   // 0 = 3ady, 1 = bythaz, 2 = el7ofra
-    int Timer;   
-};
-
-
 struct RoomMap {
     int RoomID;
     char Grid[ROWS][COLS];      // '#' rock, '^' spikes, 'S' spring,'P' spawn, 'E' exit, '.' empty
@@ -111,8 +100,6 @@ int crystalCount = 0;
 RoomMap rooms[NUM_ROOMS];
 Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
-CrumblePlatform crumbles[MAX_CRUMBLES];
-int crumbleCount = 0;
 Madeline madeline;
 int currentRoom = 0;
 const int MAX_PARTICLES = 40; //ghoneim death particles 
@@ -255,10 +242,7 @@ void drawParticles(RenderWindow& window);
 bool loadSounds();
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
-void handleCrumblePlatforms();
-void resetCrumbles();
 string timer(float seconds);
-
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
@@ -375,7 +359,6 @@ int main() {
             updateMovement(dt);
             updateAnimation(dt);
             handleSpringsAndCrystals();
-            handleCrumblePlatforms();
             handleHazardsStrawberriesAndExit();
             updateParticles(dt);
         }
@@ -475,7 +458,7 @@ void initRooms() {
         "#............................#",
         "#.............####...........#",
         "#.P..S...^^^..####...........#",
-        "####################XXX#######"
+        "##############################"
     };
 
     // Room 2: hop over the spike pits on the pillars, use the spring, then climb left to the exit
@@ -549,15 +532,6 @@ void initObjects() {
                     crystalCount++;
                     rooms[room].Grid[r][c] = '.';
                 }
-                else if (t == 'X' && crumbleCount < MAX_CRUMBLES) {
-                    crumbles[crumbleCount].RoomID = room;
-                    crumbles[crumbleCount].X = c * TILE;
-                    crumbles[crumbleCount].Y = r * TILE;
-                    crumbles[crumbleCount].State = 0;
-                    crumbles[crumbleCount].Timer = 0;
-                    crumbleCount++;
-                    
-                }
             }
         }
     }
@@ -568,7 +542,6 @@ void startNewGame(){
     for (int i = 0; i < strawberryCount; i++) {
         strawberries[i].IsCollected = false;
     }
-    resetCrumbles(); 
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
@@ -677,33 +650,6 @@ void rendering(RenderWindow& window){
     else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
     else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
 
-
-    //render crumbling platforms
-    RectangleShape crumbleBlock(Vector2f(TILE, TILE));
-    crumbleBlock.setFillColor(Color(150, 150, 150));   // grey
-    for (int i = 0; i < crumbleCount; i++) {
-        if (crumbles[i].RoomID != currentRoom) continue;
-        if (crumbles[i].State == 2) continue;          // broken: draw nothing, so we see the hole
-
-        float shakeX = 0;
-        if (crumbles[i].State == 1) {
-            // btthz 2 pixel ymeen w shamal kol 2 frames
-            if (crumbles[i].Timer % 4 < 2) shakeX = -2;
-            else                           shakeX = 2;
-        }
-        crumbleBlock.setPosition(crumbles[i].X + shakeX, crumbles[i].Y);
-        window.draw(crumbleBlock);
-    }
-
-   IntRect rect;
-if (madeline.IsDashing) {
-    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
-    rect = madelineSprite.getTextureRect();
-} else {
-    madelineSprite.setTexture(redTexture);
-    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
-    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
-  
     madelineSprite.setTextureRect(rect);
     madelineSprite.setOrigin(rect.width / 2.f, rect.height);
     madelineSprite.setScale(MADELINE_SCALE * madeline.FacingDirX, MADELINE_SCALE);
@@ -765,10 +711,8 @@ if ((madeline.X + madeline.width) < 0) {
 return false;
 }
 
-bool isSolid(int x, int y)
-{
-    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X')
-    {
+bool isSolid(int x, int y){
+    if (getTileAt(x, y) == '#'){
         return true;
     }
     return false;
@@ -1476,63 +1420,6 @@ void handleDash(float dt) {
 
             madeline.VelocityX = 0;
             madeline.VelocityY = 0;
-        }
-    }
-}
-
-void resetCrumbles() {
-    for (int i = 0; i < crumbleCount; i++) {
-        crumbles[i].State = 0;
-        crumbles[i].Timer = 0;
-        int r = crumbles[i].Y / TILE;
-        int c = crumbles[i].X / TILE;
-        rooms[crumbles[i].RoomID].Grid[r][c] = 'X';   // solid again
-    }
-}
-
-void handleCrumblePlatforms() {
-    for (int i = 0; i < crumbleCount; i++) {
-        if (crumbles[i].RoomID != currentRoom) continue;
-        //asamy el blockat
-        float px = crumbles[i].X;
-        float py = crumbles[i].Y;
-        int r = py / TILE;
-        int c = px / TILE;
-
-        // STATE 0 (lesa thabt mkano ): Madeline lesa mw2fsh 3leh
-        if (crumbles[i].State == 0) {
-            bool standingOn = madeline.IsOnGround
-                           && madeline.X + madeline.width > px
-                           && madeline.X < px + TILE
-                           && fabs(madeline.Y + madeline.height - py) < 2;   // her feet are on its top
-            if (standingOn) {
-                crumbles[i].State = 1;
-                crumbles[i].Timer = CRUMBLE_SHAKE_TIME;
-            }
-        }
-        // STATE 1 (bythz): el block bythz w byghz m3 eltimer 3shan y5tfy
-        else if (crumbles[i].State == 1) {
-            crumbles[i].Timer--;
-            if (crumbles[i].Timer <= 0) {
-                crumbles[i].State = 2;
-                crumbles[i].Timer = CRUMBLE_RESPAWN_TIME;
-                rooms[currentRoom].Grid[r][c] = '.';   // empty tile = hole, not solid anymore
-            }
-        }
-        // STATE 2 (el 7ofra): el block e5tfa w eltimer byrg3 tany w el deathes btzeed 1
-        else if (crumbles[i].State == 2) {
-            // shrot el moot
-            if (py >= (ROWS - 1) * TILE && touches(px, py)
-                && madeline.Y + madeline.height > py + TILE / 2) {
-                respawnPlayer(currentRoom);
-            }
-
-            crumbles[i].Timer--;
-        
-            if (crumbles[i].Timer <= 0 && !touches(px, py)) {
-                crumbles[i].State = 0;
-                rooms[currentRoom].Grid[r][c] = 'X';
-            }
         }
     }
 }
