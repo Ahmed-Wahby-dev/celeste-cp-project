@@ -1,8 +1,10 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
 #include <string>
 #include <iostream>
 #include <cmath>
 #include <cstdlib> //for using the rand() in the death particles generator
+#include <fstream> //file i/o library
 using namespace std;
 using namespace sf;
 
@@ -29,6 +31,10 @@ const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet
 const float MAX_STAMINA = 100;
 const float STAMINA_DRAIN = 90;
 const float STAMINA_REGEN = 30;
+const string SAVE_FILE = "../assets/players.txt";
+const int MAX_CRUMBLES = 10;           // max el crumble tiles elly momken yeb2o fel room wa7da
+const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
+const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
 
 struct PlayerRecord {
     string Name;
@@ -69,6 +75,14 @@ struct DashCrystal {
     int RespawnTimer;
 };
 
+struct CrumblePlatform {
+    int RoomID;
+    float X, Y;
+    int State;   // 0 = 3ady, 1 = bythaz, 2 = el7ofra
+    int Timer;   
+};
+
+
 struct RoomMap {
     int RoomID;
     char Grid[ROWS][COLS];      // '#' rock, '^' spikes, 'S' spring,'P' spawn, 'E' exit, '.' empty
@@ -104,6 +118,8 @@ int crystalCount = 0;
 RoomMap rooms[NUM_ROOMS];
 Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
+CrumblePlatform crumbles[MAX_CRUMBLES];
+int crumbleCount = 0;
 Madeline madeline;
 int currentRoom = 0;
 const int MAX_PARTICLES = 40; //ghoneim death particles 
@@ -111,6 +127,10 @@ Particle particles[MAX_PARTICLES];
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+//ghoneim sound effects and music
+SoundBuffer jumpBuffer, strawberryBuffer, deathBuffer, dashBuffer, springBuffer, exitBuffer, winBuffer;
+Sound jumpSound, strawberrySound, deathSound, dashSound, springSound, exitSound, winSound;          
+Music music;                                                        
 //omar variables for menu and leaderboard
 string state = "menu";    
 Font font;
@@ -236,20 +256,30 @@ void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
-void spawnDeathParticles(float x, float y);   // start the death burst at (x, y)
-void updateParticles(float dt);               // move the drops every frame
-void drawParticles(RenderWindow& window);     // draw the drops
+void spawnDeathParticles(float x, float y);   
+void updateParticles(float dt);               
+void drawParticles(RenderWindow& window);     
+bool loadSounds();
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
 void drawStaminaBar(RenderWindow& window);
 void handleVerticalInput(float dt);
+void handleCrumblePlatforms();
+void resetCrumbles();
 string timer(float seconds);
+void savePlayers();
+void loadPlayers();
+void saveRoomGrid(int room);
+void loadRoomGrid(int room);
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
     initRooms();
+    for (int i = 0 ; i < ROOMS_READY ; i++){
+        loadRoomGrid(i) ; 
+    }
     initObjects();
-
+    loadPlayers(); 
     if (!loadMadelineImages()){
         cin.get();
         return 1;
@@ -267,7 +297,10 @@ int main() {
         cin.get();
         return 1;
     }
-
+        if (!loadSounds()) {
+        cin.get();
+        return 1;
+    }
     loadRoom(0);
 
     Clock clock;
@@ -357,8 +390,13 @@ int main() {
             updateMovement(dt);
             updateAnimation(dt);
             handleSpringsAndCrystals();
+            handleCrumblePlatforms();
             handleHazardsStrawberriesAndExit();
             updateParticles(dt);
+        }
+        // the music was paused for the win continue it once we leave the win screen
+        if (state != "win" && music.getStatus() == Music::Paused) {
+            music.play();
         }
         // draw the active screen
         window.clear(Color(10, 10, 10));
@@ -376,7 +414,7 @@ int main() {
         window.display();
 
     }   
-
+    savePlayers();
     return 0;
 }   
 
@@ -452,7 +490,7 @@ void initRooms() {
         "#............................#",
         "#.............####...........#",
         "#.P..S...^^^..####...........#",
-        "##############################"
+        "####################XXX#######"
     };
 
     // Room 2: hop over the spike pits on the pillars, use the spring, then climb left to the exit
@@ -526,6 +564,15 @@ void initObjects() {
                     crystalCount++;
                     rooms[room].Grid[r][c] = '.';
                 }
+                else if (t == 'X' && crumbleCount < MAX_CRUMBLES) {
+                    crumbles[crumbleCount].RoomID = room;
+                    crumbles[crumbleCount].X = c * TILE;
+                    crumbles[crumbleCount].Y = r * TILE;
+                    crumbles[crumbleCount].State = 0;
+                    crumbles[crumbleCount].Timer = 0;
+                    crumbleCount++;
+                    
+                }
             }
         }
     }
@@ -536,6 +583,7 @@ void startNewGame(){
     for (int i = 0; i < strawberryCount; i++) {
         strawberries[i].IsCollected = false;
     }
+    resetCrumbles(); 
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
@@ -629,6 +677,23 @@ void rendering(RenderWindow& window){
         if (crystals[i].IsActive) drawObject(window, CRYSTAL_RECT, crystals[i].X, crystals[i].Y + floatY);
         else                      drawObject(window, CRYSTAL_USED_RECT, crystals[i].X, crystals[i].Y);   // outline while it respawns
     }
+    //render crumbling platforms
+    RectangleShape crumbleBlock(Vector2f(TILE, TILE));
+    crumbleBlock.setFillColor(Color(150, 150, 150));   // grey
+    for (int i = 0; i < crumbleCount; i++) {
+        if (crumbles[i].RoomID != currentRoom) continue;
+        if (crumbles[i].State == 2) continue;          // broken: draw nothing, so we see the hole
+
+        float shakeX = 0;
+        if (crumbles[i].State == 1) {
+            // btthz 2 pixel ymeen w shamal kol 2 frames
+            if (crumbles[i].Timer % 4 < 2) shakeX = -2;
+            else                           shakeX = 2;
+        }
+        crumbleBlock.setPosition(crumbles[i].X + shakeX, crumbles[i].Y);
+        window.draw(crumbleBlock);
+    }
+
        // ---- Madeline ----
     // blue hair = dash is used, normal hair = dash is ready
     setMadelineColor(madeline.IsDashing || !madeline.CanDash);
@@ -710,9 +775,16 @@ return false;
 }
 
 bool isSolid(int x, int y) {
-
-    // Check if the coordinates are outside the room
     if (x < 0 || x >= ROWS || y < 0 || y >= COLS) {
+        return true;
+    }
+
+    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X') {
+        return true;
+    }
+
+    return false;
+}
         return true;
     }
 
@@ -797,6 +869,7 @@ void handleSpringsAndCrystals(){
 
                 madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
                 springTimer = 0.2f;   // show the stretched spring for 0.2 seconds
+                springSound.play();
                 madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
                 madeline.CanDash = true;
             }
@@ -808,6 +881,7 @@ void handleHazardsStrawberriesAndExit(){
     for (int i = 0; i < strawberryCount; i++) {
         if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
             strawberries[i].IsCollected = true;
+            strawberrySound.play();
             players[currentPlayer].StrawberriesCollected += 1;
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
@@ -822,14 +896,18 @@ void handleHazardsStrawberriesAndExit(){
                 if (currentRoom + 1 > players[currentPlayer].RoomsCleared) {
                     players[currentPlayer].RoomsCleared = currentRoom + 1;
                 }
-
+                
                 if (currentRoom + 1 < ROOMS_READY) {
+                    exitSound.play();
                     loadRoom(currentRoom + 1);   // nro7 lel room elly ba3daha
                 }
                 else {
                     if (players[currentPlayer].BestTime == 0 || runTime < players[currentPlayer].BestTime) {
                             players[currentPlayer].BestTime = runTime;
                     }
+                    savePlayers();
+                    music.pause();
+                    winSound.play();
                     state = "win";       // 5allas kol el rooms
                 }
                 return;
@@ -842,6 +920,7 @@ void handleHazardsStrawberriesAndExit(){
     // handling spikes and falling out of the room
     if (touchingspikes() || isoutofbounds()) {
         spawnDeathParticles(madeline.X, madeline.Y);
+        deathSound.play();
         respawnPlayer(currentRoom);
         cout << "Deaths: " << madeline.DeathCount << "\n";
         return;
@@ -861,6 +940,7 @@ void respawnPlayer(int roomID){
     madeline.FacingDirY = 0;
 
     madeline.DeathCount += 1;
+    players[currentPlayer].TotalDeaths += 1;   
     madeline.Score -= 50;
     if (madeline.Score < 0){
         madeline.Score = 0;
@@ -1184,6 +1264,57 @@ bool loadIcons() {
     return true;
 }
 
+
+bool loadSounds() {
+    if (!jumpBuffer.loadFromFile("../assets/jump.wav")) {
+        cout << "Failed to load jump.wav\n";
+        return false;
+    }
+    if (!strawberryBuffer.loadFromFile("../assets/Strawberry.wav")) {
+        cout << "Failed to load Strawberry.wav\n";
+        return false;
+    }
+    if (!deathBuffer.loadFromFile("../assets/Death.wav")) {
+        cout << "Failed to load Death.wav\n";
+        return false;
+    }
+    if (!dashBuffer.loadFromFile("../assets/Dash.wav")) {
+        cout << "Failed to load Dash.wav\n";
+        return false;
+    }
+    if (!springBuffer.loadFromFile("../assets/spring.wav")) {
+    cout << "Failed to load spring.wav\n";
+    return false;
+    }
+    if (!exitBuffer.loadFromFile("../assets/Nextlevel.wav")) {
+    cout << "Failed to load Nextlevel.wav\n";
+    return false;
+    }
+    if (!winBuffer.loadFromFile("../assets/Win.wav")) {
+    cout << "Failed to load Win.wav\n";
+    return false;
+    }
+
+    jumpSound.setBuffer(jumpBuffer);
+    strawberrySound.setBuffer(strawberryBuffer);
+    deathSound.setBuffer(deathBuffer);
+    dashSound.setBuffer(dashBuffer);
+    springSound.setBuffer(springBuffer);
+    exitSound.setBuffer(exitBuffer);
+    winSound.setBuffer(winBuffer);
+
+    // background music
+    if (!music.openFromFile("../assets/Music.flac")) {
+        cout << "Failed to load Music.flac\n";
+        return false;
+    }
+    music.setLoop(true);      // start again when it ends
+    music.setVolume(40);      // 0-100, quieter so the effects can be heard
+    music.play();
+
+    return true;
+}
+
 // btersem icon b 7agm ICON_SIZE fel makan (x, y)
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y) {
     Sprite icon(texture);
@@ -1373,6 +1504,7 @@ void handleDash(float dt) {
             madeline.DashTimer = DASH_DURATION;
             madeline.IsDashing = true;
             madeline.CanDash = false;
+            dashSound.play();
         }
     }
     shiftWasPressed = shiftPressed;
@@ -1387,6 +1519,65 @@ void handleDash(float dt) {
 
             madeline.VelocityX = 0;
             madeline.VelocityY = 0;
+        }
+    }
+}
+
+void resetCrumbles() {
+    for (int i = 0; i < crumbleCount; i++) {
+        crumbles[i].State = 0;
+        crumbles[i].Timer = 0;
+        int r = crumbles[i].Y / TILE;
+        int c = crumbles[i].X / TILE;
+        rooms[crumbles[i].RoomID].Grid[r][c] = 'X';   // solid again
+    }
+}
+
+void handleCrumblePlatforms() {
+    for (int i = 0; i < crumbleCount; i++) {
+        if (crumbles[i].RoomID != currentRoom) continue;
+        //asamy el blockat
+        float px = crumbles[i].X;
+        float py = crumbles[i].Y;
+        int r = py / TILE;
+        int c = px / TILE;
+
+        // STATE 0 (lesa thabt mkano ): Madeline lesa mw2fsh 3leh
+        if (crumbles[i].State == 0) {
+            bool standingOn = madeline.IsOnGround
+                           && madeline.X + madeline.width > px
+                           && madeline.X < px + TILE
+                           && fabs(madeline.Y + madeline.height - py) < 2;   // her feet are on its top
+            if (standingOn) {
+                crumbles[i].State = 1;
+                crumbles[i].Timer = CRUMBLE_SHAKE_TIME;
+            }
+        }
+        // STATE 1 (bythz): el block bythz w byghz m3 eltimer 3shan y5tfy
+        else if (crumbles[i].State == 1) {
+            crumbles[i].Timer--;
+            if (crumbles[i].Timer <= 0) {
+                crumbles[i].State = 2;
+                crumbles[i].Timer = CRUMBLE_RESPAWN_TIME;
+                rooms[currentRoom].Grid[r][c] = '.';   // empty tile = hole, not solid anymore
+            }
+        }
+        // STATE 2 (el 7ofra): el block e5tfa w eltimer byrg3 tany w el deathes btzeed 1
+        else if (crumbles[i].State == 2) {
+            // shrot el moot
+            if (py >= (ROWS - 1) * TILE && touches(px, py)
+                && madeline.Y + madeline.height > py + TILE / 2) {
+                spawnDeathParticles(madeline.X, madeline.Y);
+                deathSound.play();
+                respawnPlayer(currentRoom);
+            }
+
+            crumbles[i].Timer--;
+        
+            if (crumbles[i].Timer <= 0 && !touches(px, py)) {
+                crumbles[i].State = 0;
+                rooms[currentRoom].Grid[r][c] = 'X';
+            }
         }
     }
 }
@@ -1502,7 +1693,6 @@ void handleVerticalInput(float dt) {
         if (madeline.Stamina < 0)
             madeline.Stamina = 0;
     }
-    
     else {
         // she just let go of W: stop moving up
         if (madeline.IsClimbing && !Keyboard::isKeyPressed(Keyboard::W)) {
@@ -1520,4 +1710,85 @@ void handleVerticalInput(float dt) {
         // Gravity
         madeline.VelocityY += gravity * dt;
     }
+}
+
+void savePlayers(){
+    ofstream file(SAVE_FILE) ; 
+    if (!file){
+        cout << "failed to save players.txt" ; 
+        return ; 
+    }
+
+    for(int i = 0 ; i < playerCount ; i++){
+        file << players[i].Name << '\n' ; 
+        file << players[i].BestScore << " " << players[i].StrawberriesCollected << " " 
+        << players[i].TotalDeaths << " " << players[i].RoomsCleared << " " << players[i].BestTime << '\n' ; 
+    }
+}
+
+
+void loadPlayers() { 
+    ifstream file(SAVE_FILE) ; 
+    if(!file){
+        cout << "No Saved files found ... Using default players " ; 
+        return ; 
+    }
+    int count = 0 ; 
+    PlayerRecord p ; 
+    while(count < MAX_PLAYERS && getline(file , p.Name)){
+        file >> p.BestScore >> p.StrawberriesCollected >> p.TotalDeaths >> p.RoomsCleared 
+        >> p.BestTime ;
+        if(!file) break ; 
+        file.ignore(1000 , '\n') ; 
+        players[count] = p ;
+        count++ ;  
+    }
+   if (count > 0) playerCount = count ; 
+}
+void saveRoomGrid(int room){
+    ofstream file("../assets/room" + to_string(room) + ".txt") ; 
+    if (!file){
+        cout << "failed to save room " << room << ".txt\n" ; 
+        return ; 
+    }
+    for(int r = 0 ; r < ROWS ; r++){
+        for(int c = 0 ; c < COLS ; c++ ){
+            file << rooms[room].Grid[r][c] ; 
+        }
+        file << '\n' ; 
+    }
+
+}
+
+
+
+void loadRoomGrid(int room){
+      ifstream file("../assets/room" + to_string(room) + ".txt");
+    if (!file) {
+        saveRoomGrid(room);
+        return;
+    }
+    RoomMap temp ; 
+    temp.RoomID = room ; 
+    bool hasSpawn = false ; 
+    string line ; 
+    for(int r = 0 ; r < ROWS ; r++){
+        if(!getline(file , line) || line.size() < COLS){
+             cout << "room" << room << ".txt: line " << r + 1 << " is missing or too short\n";
+            return;
+        }
+        for(int c = 0 ; c < COLS ; c++){
+            temp.Grid[r][c] = line[c] ; 
+            if(line[c] == 'P'){
+                temp.SpawnX = c * TILE ; 
+                temp.SpawnY = r * TILE ; 
+                hasSpawn = true ; 
+            }
+        }
+    }
+    if(!hasSpawn){
+        cout << "room" << room << ".txt has no spawn (P) \n " ; 
+        return ; 
+    }
+    rooms[room] = temp ; 
 }
