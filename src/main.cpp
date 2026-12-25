@@ -1,4 +1,5 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
 #include <string>
 #include <iostream>
 #include <cmath>
@@ -106,6 +107,10 @@ Particle particles[MAX_PARTICLES];
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+//ghoneim sound effects and music
+SoundBuffer jumpBuffer, strawberryBuffer, deathBuffer, dashBuffer, springBuffer, exitBuffer, winBuffer;
+Sound jumpSound, strawberrySound, deathSound, dashSound, springSound, exitSound, winSound;          
+Music music;                                                        
 //omar variables for menu and leaderboard
 string state = "menu";    
 Font font;
@@ -231,9 +236,10 @@ void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
-void spawnDeathParticles(float x, float y);   // start the death burst at (x, y)
-void updateParticles(float dt);               // move the drops every frame
-void drawParticles(RenderWindow& window);     // draw the drops
+void spawnDeathParticles(float x, float y);   
+void updateParticles(float dt);               
+void drawParticles(RenderWindow& window);     
+bool loadSounds();
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
 string timer(float seconds);
@@ -260,7 +266,10 @@ int main() {
         cin.get();
         return 1;
     }
-
+        if (!loadSounds()) {
+        cin.get();
+        return 1;
+    }
     loadRoom(0);
 
     Clock clock;
@@ -352,6 +361,10 @@ int main() {
             handleSpringsAndCrystals();
             handleHazardsStrawberriesAndExit();
             updateParticles(dt);
+        }
+        // the music was paused for the win continue it once we leave the win screen
+        if (state != "win" && music.getStatus() == Music::Paused) {
+            music.play();
         }
         // draw the active screen
         window.clear(Color(10, 10, 10));
@@ -727,6 +740,7 @@ void updateMovement(float dt) {
 
         if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
             madeline.VelocityY = -435;
+            jumpSound.play();
         }
         
         madeline.VelocityY += gravity * dt;
@@ -788,6 +802,7 @@ void handleSpringsAndCrystals(){
 
                 madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
                 springTimer = 0.2f;   // show the stretched spring for 0.2 seconds
+                springSound.play();
                 madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
                 madeline.CanDash = true;
             }
@@ -799,6 +814,7 @@ void handleHazardsStrawberriesAndExit(){
     for (int i = 0; i < strawberryCount; i++) {
         if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
             strawberries[i].IsCollected = true;
+            strawberrySound.play();
             players[currentPlayer].StrawberriesCollected += 1;
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
@@ -813,14 +829,17 @@ void handleHazardsStrawberriesAndExit(){
                 if (currentRoom + 1 > players[currentPlayer].RoomsCleared) {
                     players[currentPlayer].RoomsCleared = currentRoom + 1;
                 }
-
+                
                 if (currentRoom + 1 < ROOMS_READY) {
+                    exitSound.play();
                     loadRoom(currentRoom + 1);   // nro7 lel room elly ba3daha
                 }
                 else {
                     if (players[currentPlayer].BestTime == 0 || runTime < players[currentPlayer].BestTime) {
                             players[currentPlayer].BestTime = runTime;
                     }
+                    music.pause();
+                    winSound.play();
                     state = "win";       // 5allas kol el rooms
                 }
                 return;
@@ -833,6 +852,7 @@ void handleHazardsStrawberriesAndExit(){
     // handling spikes and falling out of the room
     if (touchingspikes() || isoutofbounds()) {
         spawnDeathParticles(madeline.X, madeline.Y);
+        deathSound.play();
         respawnPlayer(currentRoom);
         cout << "Deaths: " << madeline.DeathCount << "\n";
         return;
@@ -1145,6 +1165,57 @@ bool loadIcons() {
     return true;
 }
 
+
+bool loadSounds() {
+    if (!jumpBuffer.loadFromFile("../assets/jump.wav")) {
+        cout << "Failed to load jump.wav\n";
+        return false;
+    }
+    if (!strawberryBuffer.loadFromFile("../assets/Strawberry.wav")) {
+        cout << "Failed to load Strawberry.wav\n";
+        return false;
+    }
+    if (!deathBuffer.loadFromFile("../assets/Death.wav")) {
+        cout << "Failed to load Death.wav\n";
+        return false;
+    }
+    if (!dashBuffer.loadFromFile("../assets/Dash.wav")) {
+        cout << "Failed to load Dash.wav\n";
+        return false;
+    }
+    if (!springBuffer.loadFromFile("../assets/spring.wav")) {
+    cout << "Failed to load spring.wav\n";
+    return false;
+    }
+    if (!exitBuffer.loadFromFile("../assets/Nextlevel.wav")) {
+    cout << "Failed to load Nextlevel.wav\n";
+    return false;
+    }
+    if (!winBuffer.loadFromFile("../assets/Win.wav")) {
+    cout << "Failed to load Win.wav\n";
+    return false;
+    }
+
+    jumpSound.setBuffer(jumpBuffer);
+    strawberrySound.setBuffer(strawberryBuffer);
+    deathSound.setBuffer(deathBuffer);
+    dashSound.setBuffer(dashBuffer);
+    springSound.setBuffer(springBuffer);
+    exitSound.setBuffer(exitBuffer);
+    winSound.setBuffer(winBuffer);
+
+    // background music
+    if (!music.openFromFile("../assets/Music.flac")) {
+        cout << "Failed to load Music.flac\n";
+        return false;
+    }
+    music.setLoop(true);      // start again when it ends
+    music.setVolume(40);      // 0-100, quieter so the effects can be heard
+    music.play();
+
+    return true;
+}
+
 // btersem icon b 7agm ICON_SIZE fel makan (x, y)
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y) {
     Sprite icon(texture);
@@ -1334,6 +1405,7 @@ void handleDash(float dt) {
             madeline.DashTimer = DASH_DURATION;
             madeline.IsDashing = true;
             madeline.CanDash = false;
+            dashSound.play();
         }
     }
     shiftWasPressed = shiftPressed;
