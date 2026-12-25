@@ -27,12 +27,12 @@ const float BTN_W = 220, BTN_H = 50;
 const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
-const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
+const int ROOMS_READY = 3;   // 3adad el rooms elly etrasamet
 const float MAX_STAMINA = 100;
 const float STAMINA_DRAIN = 90;
 const float STAMINA_REGEN = 30;
 const string SAVE_FILE = "../assets/players.txt";
-const int MAX_CRUMBLES = 10;           // max el crumble tiles elly momken yeb2o fel room wa7da
+const int MAX_CRUMBLES = 12;           // max el crumble tiles elly momken yeb2o fel room wa7da
 const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
 const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
 
@@ -515,6 +515,26 @@ void initRooms() {
         "##############################"
     };
 
+        // Room 3: cross the spike pit on crumbling stones, spring up, then climb left (the last platform crumbles too)
+    const char* room2[ROWS] = {
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
+        "#...E........................#",
+        "#..#####.....................#",
+        "#................B...........#",
+        "#..........XX................#",
+        "#............................#",
+        "#...............####.........#",
+        "#............................#",
+        "#............B.........####..#",
+        "#...............C............#",
+        "#............................#",
+        "#.......XX...XX...XX.........#",
+        "#.P....^^^^^^^^^^^^^^.......S#",
+        "##############################"
+    };
     // ---- copy room 0 ----
     rooms[0].RoomID = 0;
     for (int r = 0; r < ROWS; r++) {
@@ -535,6 +555,18 @@ void initRooms() {
             if (room1[r][c] == 'P') {
                 rooms[1].SpawnX = c * TILE;
                 rooms[1].SpawnY = r * TILE;
+            }
+        }
+    }
+
+        // ---- copy room 2 ----
+    rooms[2].RoomID = 2;
+    for (int r = 0; r < ROWS; r++) {
+        for (int c = 0; c < COLS; c++) {
+            rooms[2].Grid[r][c] = room2[r][c];
+            if (room2[r][c] == 'P') {
+                rooms[2].SpawnX = c * TILE;
+                rooms[2].SpawnY = r * TILE;
             }
         }
     }
@@ -1696,7 +1728,7 @@ void loadPlayers() {
     PlayerRecord p ; 
     while(count < MAX_PLAYERS && getline(file , p.Name)){
         file >> p.BestScore >> p.StrawberriesCollected >> p.TotalDeaths >> p.RoomsCleared 
-        >> p.StrawberriesCollected ;
+        >> p.BestTime ;
         if(!file) break ; 
         file.ignore(1000 , '\n') ; 
         players[count] = p ;
