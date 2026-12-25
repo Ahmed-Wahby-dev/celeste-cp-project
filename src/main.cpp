@@ -27,7 +27,10 @@ const float BTN_W = 220, BTN_H = 50;
 const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
-const int ROOMS_READY = 3;   // 3adad el rooms elly etrasamet 
+const int ROOMS_READY = 3;   // 3adad el rooms elly etrasamet
+const float MAX_STAMINA = 100;
+const float STAMINA_DRAIN = 90;
+const float STAMINA_REGEN = 30;
 const string SAVE_FILE = "../assets/players.txt";
 const int MAX_CRUMBLES = 12;           // max el crumble tiles elly momken yeb2o fel room wa7da
 const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
@@ -53,6 +56,9 @@ struct Madeline {
     int Score;
     bool CanDash, IsDashing;
     bool IsOnGround;
+    bool IsClimbing;
+    bool IsTouchingWall;
+    float Stamina;
 };
 
 struct Strawberry {
@@ -245,6 +251,7 @@ void submitName();
 void drawNameExists(RenderWindow& window);
 void drawTextAt(RenderWindow& window, const string& s, float x, float y, int size, Color color);
 bool loadIcons();
+void drawRock(RenderWindow& window, int r, int c, float shakeX);
 void drawIcon(RenderWindow& window, Texture& texture, float x, float y);
 void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
@@ -263,6 +270,8 @@ void savePlayers();
 void loadPlayers();
 void saveRoomGrid(int room);
 void loadRoomGrid(int room);
+void drawStaminaBar(RenderWindow& window);
+void handleVerticalInput(float dt);
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
@@ -630,6 +639,8 @@ void loadRoom (int roomID) {
     madeline.Score = 0; //per room
     madeline.CanDash = true;
     madeline.IsDashing = false;
+    madeline.Stamina = MAX_STAMINA;
+    madeline.IsClimbing = false;
 }
 
 // draws one picture from objects.png with its top left corner at (x, y)
@@ -639,6 +650,32 @@ void drawObject(RenderWindow& window, IntRect rect, float x, float y) {
     window.draw(objectSprite);
 }
 
+void drawRock(RenderWindow& window, int r, int c, float shakeX) {
+    int index = 0;
+    if (isRockAt(r - 1, c)) index += 1;   // up
+    if (isRockAt(r + 1, c)) index += 2;   // down
+    if (isRockAt(r, c - 1)) index += 4;   // left
+    if (isRockAt(r, c + 1)) index += 8;   // right
+    IntRect rect = rockTiles[index];
+    if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
+    else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
+    tileSprite.setTextureRect(rect);
+
+    // inner corners: replace the tile picked above when a diagonal is empty
+    if (index == 15) {
+        if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
+        else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
+        else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
+        else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
+    }
+
+    tileSprite.setPosition(c * TILE, r * TILE);
+    window.draw(tileSprite);
+    
+    tileSprite.setPosition(c * TILE + shakeX, r * TILE);
+    window.draw(tileSprite);
+}
+
 void rendering(RenderWindow& window){
     //render Room
     window.draw(bgSprite[currentRoom]);
@@ -646,26 +683,7 @@ void rendering(RenderWindow& window){
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
             if (currentTileChar == '#') {
-                int index = 0;
-                if (isRockAt(r - 1, c)) index += 1;   // up
-                if (isRockAt(r + 1, c)) index += 2;   // down
-                if (isRockAt(r, c - 1)) index += 4;   // left
-                if (isRockAt(r, c + 1)) index += 8;   // right
-                IntRect rect = rockTiles[index];
-                if (index != 15) rect.left += ((r + c) % 4) * 8;          // 1 of 4 edge versions
-                else             rect.top = 160 + ((r * 3 + c) % 12) * 8;  // 1 of 12 inside pieces
-                tileSprite.setTextureRect(rect);
-
-                // inner corners: replace the tile picked above when a diagonal is empty
-                if (index == 15) {
-                    if(!isRockAt(r - 1, c - 1)) tileSprite.setTextureRect(IntRect(512,184,8,8));
-                    else if (!isRockAt(r - 1, c + 1)) tileSprite.setTextureRect(IntRect(512,168,8,8));
-                    else if (!isRockAt(r + 1, c - 1)) tileSprite.setTextureRect(IntRect(512,176,8,8));
-                    else if (!isRockAt(r + 1, c + 1)) tileSprite.setTextureRect(IntRect(512,160,8,8));
-                }
-
-                tileSprite.setPosition(c * TILE, r * TILE);
-                window.draw(tileSprite);
+                drawRock(window, r, c, 0); //0 yeb2a not X aw shaking ya3ny
                 continue;
             }
             else if (currentTileChar == '^') {
@@ -712,8 +730,11 @@ void rendering(RenderWindow& window){
             if (crumbles[i].Timer % 4 < 2) shakeX = -2;
             else                           shakeX = 2;
         }
-        crumbleBlock.setPosition(crumbles[i].X + shakeX, crumbles[i].Y);
-        window.draw(crumbleBlock);
+        int r = crumbles[i].Y / TILE;
+        int c = crumbles[i].X / TILE;
+        // tileSprite.setColor(Color(255, 200, 170)); //orange tint fel crumbling platforms
+        drawRock(window, r, c, shakeX);
+        // tileSprite.setColor(Color::White); 
     }
 
        // ---- Madeline ----
@@ -754,6 +775,8 @@ void rendering(RenderWindow& window){
 
     madelineSprite.setPosition(drawX, drawY);
     window.draw(madelineSprite);
+
+    drawStaminaBar(window);
 }
 
 char getTileAt(int x, int y){
@@ -762,7 +785,7 @@ char getTileAt(int x, int y){
 }
 bool isRockAt(int r, int c) {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
-    return getTileAt(r, c) == '#';
+    return getTileAt(r, c) == '#' || getTileAt(r, c) == 'X';
 }
 // 3amalt changes baseeta 3lshan el collision yb2a 3ala asas el size bta3 madeline msh 3ala asas el tile size
 bool touches(float x, float y) {
@@ -794,68 +817,65 @@ if ((madeline.X + madeline.width) < 0) {
 return false;
 }
 
-bool isSolid(int x, int y){
-    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X'){
+bool isSolid(int x, int y) {
+
+    // Check if the coordinates are outside the room
+    if (x < 0 || x >= ROWS || y < 0 || y >= COLS) {
         return true;
     }
-    return false;
+
+    return getTileAt(x, y) == '#' || getTileAt(x, y) == 'X';   // X = crumble block
 }
 
 void updateMovement(float dt) {
-    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
     checkIsOnGround();
-    
-    handleDash(dt);
-    
-    if (!madeline.IsDashing) {
-        madeline.VelocityX = 0;
 
-        //Reading Input
+    handleDash(dt);
+
+    if (!madeline.IsDashing) {
+
+        // Reading horizontal input
+        madeline.VelocityX = 0;
 
         if (Keyboard::isKeyPressed(Keyboard::A)) {
             madeline.VelocityX = -200;
         }
-        if (Keyboard::isKeyPressed(Keyboard::D))
-        {
+
+        if (Keyboard::isKeyPressed(Keyboard::D)) {
             madeline.VelocityX = 200;
         }
-
-        if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
-            madeline.VelocityY = -435;
-            jumpSound.play();
-        }
-        
-        madeline.VelocityY += gravity * dt;
-        
     }
-    
-    // Updating the X position after taking user's input
 
+    // Updating X position
     madeline.X += madeline.VelocityX * dt;
 
-    // Checking if the X position collides with anything and handling it
-
+    // Handling wall collisions
     handleWallCollisions();
 
-    // Updating the Y position after taking user's input
+    // Handling climbing, jumping, and gravity
+    if (!madeline.IsDashing) {
+        handleVerticalInput(dt);
+    }
 
+    // Updating Y position
     madeline.Y += madeline.VelocityY * dt;
 
-    // Checking if madeline is on ground and if the Y position collides with anything and handling it
-
+    // Handling ground and ceiling collisions
     checkIsOnGround();
     handleVerticalCollisions();
-    
-    // Updating madeline.IsOnGround after the last position in this frame
-
     checkIsOnGround();
 
-    if (madeline.IsOnGround && !madeline.IsDashing){
+    // Restoring dash
+    if (madeline.IsOnGround && !madeline.IsDashing) {
         madeline.CanDash = true;
     }
-}
 
+    // Restoring stamina
+    if (madeline.IsOnGround) {
+        madeline.Stamina = MAX_STAMINA;
+    }
+}
 
 void handleSpringsAndCrystals(){
     //handle Crystals
@@ -963,6 +983,7 @@ void respawnPlayer(int roomID){
     }
     madeline.CanDash = true;
     madeline.IsDashing = false;
+    madeline.Stamina = MAX_STAMINA;
 }
 
 
@@ -1009,7 +1030,7 @@ void checkIsOnGround() {
 }
 
 void handleWallCollisions() {
-
+    madeline.IsTouchingWall = false;
     // Handling right wall collisions (Vx > 0)
 
     if(madeline.VelocityX > 0) {
@@ -1020,6 +1041,7 @@ void handleWallCollisions() {
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
         if(isSolid(topRow, Col) || isSolid(midRow, Col) || isSolid(bottomRow, Col)) {
+            madeline.IsTouchingWall = true;
             madeline.X = Col * TILE - madeline.width;
             madeline.VelocityX = 0;
         }
@@ -1036,11 +1058,35 @@ void handleWallCollisions() {
         int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
 
         if (isSolid(topRow, Col) || isSolid(bottomRow, Col) || isSolid(midRow, Col)) {
+            madeline.IsTouchingWall = true;
             madeline.X = (Col + 1) * TILE;
             madeline.VelocityX = 0;
         }
 
     }
+
+    if (madeline.VelocityX == 0) {
+
+        int Col;
+
+        if (madeline.FacingDirX == 1) {
+            Col = (madeline.X + madeline.width) / TILE;
+        }
+        else {
+            Col = (madeline.X - 1) / TILE;       
+        }
+
+        int topRow = madeline.Y / TILE;
+        int midRow = (madeline.Y + madeline.height / 2) / TILE;
+        int bottomRow = (madeline.Y + madeline.height - 1) / TILE;
+
+        if (isSolid(topRow, Col) ||
+            isSolid(midRow, Col) ||
+            isSolid(bottomRow, Col)) {
+
+            madeline.IsTouchingWall = true;
+        }
+}
 }
 
 
@@ -1058,11 +1104,14 @@ void handleVerticalCollisions() {
     // Handling Ceiling Collisions
 
     if (madeline.VelocityY < 0) {
-        int row = madeline.Y / TILE;
+
+        int row = (int)floor(madeline.Y / TILE);
+
         int leftCol = madeline.X / TILE;
         int rightCol = (madeline.X + madeline.width - 1) / TILE;
 
         if (isSolid(row, leftCol) || isSolid(row, rightCol)) {
+
             float tileBottom = (row + 1) * TILE;
 
             madeline.Y = tileBottom;
@@ -1607,6 +1656,38 @@ void drawParticles(RenderWindow& window) {
     }
 }
 
+// Stamina Bar
+
+void drawStaminaBar(RenderWindow& window) {
+    // only show it while climbing
+    if (!madeline.IsClimbing || madeline.IsDashing) return;
+
+    const float barW = 32;
+    const float barH = 5;
+
+    // centered above her head
+    float x = madeline.X + madeline.width / 2.f - barW / 2.f;
+    float y = madeline.Y - 10;
+
+    float fraction = madeline.Stamina / MAX_STAMINA;   // 1 = full, 0 = empty
+
+    // dark background
+    RectangleShape back(Vector2f(barW, barH));
+    back.setPosition(x, y);
+    back.setFillColor(Color(20, 20, 40));
+    back.setOutlineColor(Color::Black);
+    back.setOutlineThickness(1);
+    window.draw(back);
+
+    // colored part, shrinks as stamina drains
+    RectangleShape fill(Vector2f(barW * fraction, barH));
+    fill.setPosition(x, y);
+    if (fraction > 0.5f)       fill.setFillColor(Color(45, 239, 29));   // green
+    else if (fraction > 0.25f) fill.setFillColor(Color(234, 239, 29));  // yellow
+    else                       fill.setFillColor(Color(230, 40, 40));   // red
+    window.draw(fill);
+}
+
 // bt7awel el sawany le shakl "m:ss.cc" (minutes : seconds . centiseconds)
 string timer(float seconds) {
     int total = seconds * 100;          // el wa2t kollo b-el centiseconds (1/100 sanya)
@@ -1702,4 +1783,50 @@ if(!hasSpawn){
     return ; 
 }
 rooms[room] = temp ; 
+}
+
+void handleVerticalInput(float dt) {
+    const float gravity = 900;
+
+    int ceilingRow = (int)floor(madeline.Y / TILE);
+    int leftCol = madeline.X / TILE;
+    int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+    bool hasCeilingAbove =
+        isSolid(ceilingRow, leftCol) ||
+        isSolid(ceilingRow, rightCol);
+
+    bool wantsToClimb =
+        madeline.IsTouchingWall &&
+        Keyboard::isKeyPressed(Keyboard::W) &&
+        !hasCeilingAbove;
+
+    if (wantsToClimb && madeline.Stamina > 0) {
+        madeline.IsClimbing = true;
+        madeline.VelocityY = -150;
+
+        madeline.Stamina -= STAMINA_DRAIN * dt;
+
+        if (madeline.Stamina < 0)
+            madeline.Stamina = 0;
+    }
+    
+    else {
+        // she just let go of W: stop moving up
+        if (madeline.IsClimbing && !Keyboard::isKeyPressed(Keyboard::W)) {
+            madeline.VelocityY = 0;
+        }
+        madeline.IsClimbing = false;
+
+        // Jumping
+        if ((Keyboard::isKeyPressed(Keyboard::W) ||
+             Keyboard::isKeyPressed(Keyboard::Space)) &&
+             madeline.IsOnGround) {
+            madeline.VelocityY = -435;
+            jumpSound.play();
+        }
+
+        // Gravity
+        madeline.VelocityY += gravity * dt;
+    }
 }
