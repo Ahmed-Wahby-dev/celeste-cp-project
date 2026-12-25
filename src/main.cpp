@@ -1,7 +1,9 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
 #include <string>
 #include <iostream>
 #include <cmath>
+#include <cstdlib> //for using the rand() in the death particles generator
 using namespace std;
 using namespace sf;
 
@@ -30,13 +32,13 @@ const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
 const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
  
 
-// ---- Structs (fields as in the PDF) ----
 struct PlayerRecord {
     string Name;
     int BestScore;
     int StrawberriesCollected;
     int TotalDeaths;
     int RoomsCleared;
+    float BestTime; 
 };
 
 struct Madeline {
@@ -84,15 +86,24 @@ struct Button {
     string label;
     float X, Y, Width, Height;
 };
+/* ghoneim. dah el death particle 
+(using float as datatypes betkhaly el transition as smooth as possible) 
+*/
+struct Particle {
+    float X, Y;                  // 1: the position.
+    float VelocityX, VelocityY;  // 2: the speed horizontally and vertically.
+    float Life;                  // 3: the seconds before the particle disappears.
+    bool IsActive;               // 4: if the particle is flying or not (bool because it is yes or no)
+};
 
 //=======GLOBAL VARIABLES=========
 
 //el score beythsb 100 lel strawberry , -50 lel death
-PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2},
-                                    {"ahmed", 200, 2, 0, 3},
-                                    {"yassin", 150, 2, 1, 2},
-                                    {"mohamed", 150, 3, 3, 1},
-                                    {"abdullah", 100, 2, 2, 1},
+PlayerRecord players[MAX_PLAYERS] = {{"omar", 200, 3, 2, 2 , 60},
+                                    {"ahmed", 200, 2, 0, 3 , 90},
+                                    {"yassin", 150, 2, 1, 2, 120},
+                                    {"mohamed", 150, 3, 3, 1, 150},
+                                    {"abdullah", 100, 2, 2, 1, 180},
                                  };
 int playerCount = 5;
 int strawberryCount = 0;
@@ -104,19 +115,26 @@ CrumblePlatform crumbles[MAX_CRUMBLES];
 int crumbleCount = 0;
 Madeline madeline;
 int currentRoom = 0;
+const int MAX_PARTICLES = 40; //ghoneim death particles 
+Particle particles[MAX_PARTICLES];
 Texture redTexture;
 Texture blueTexture;
 Sprite madelineSprite;
+//ghoneim sound effects and music
+SoundBuffer jumpBuffer, strawberryBuffer, deathBuffer, dashBuffer, springBuffer, exitBuffer, winBuffer;
+Sound jumpSound, strawberrySound, deathSound, dashSound, springSound, exitSound, winSound;          
+Music music;                                                        
 //omar variables for menu and leaderboard
 string state = "menu";    
 Font font;
-Texture iconBest, iconStrawberry, iconDeaths, iconRooms;
+Texture iconBest, iconStrawberry, iconDeaths, iconRooms , iconTime;
 const float ICON_SIZE = 28;
 string typedName = "";      //el esm elly el player bykteb fih
 string nameMessage = "";    //error message ta7t el box (masalan "Name can't be empty")
 int currentPlayer = -1;     //index el player elly by-l3ab fel players[] array
 const int MAX_NAME_LENGTH = 12;
 bool shiftWasPressed = false;    // da variable bst5dmo 3lshan a check abl el dashing
+float runTime = 0;               // speedrun timer: el sawany men awel el game
 
 // buttons el screen elly btzhar law el esm mawgood fel leaderboard
 Button btnStart       = {"Start Game",  BTN_X, BTN_Y,       BTN_W, BTN_H};
@@ -146,6 +164,25 @@ const float FRAME_TIME = 0.08f;   // seconds per frame
 bool isRunning = false;
 int animFrame = 0;
 float animTimer = 0.f;
+// dash frames (in madeline_dash.png)
+const int DASH_FRAMES = 3;
+const int DASH_W = 24;           // every dash frame is 24 px wide
+const int DASH_SIDE_TOP = 20;    // row for left / right / diagonal dashes
+const int DASH_UP_TOP = 40;      // row for a straight up dash
+//=======ROOM OBJECTS (objects.png)=========
+Texture objectTexture;
+Sprite objectSprite;
+const float OBJECT_SCALE = 2;    // 16 px picture -> 32 px TILE
+const IntRect BERRY_RECT(0, 0, 16, 16);
+const IntRect CRYSTAL_RECT(16, 0, 16, 16);
+const IntRect CRYSTAL_USED_RECT(32, 0, 16, 16);
+const IntRect SPIKE_RECT(48, 0, 16, 16);
+const IntRect SPRING_RECT(64, 0, 16, 16);
+const IntRect SPRING_UP_RECT(80, 0, 16, 16);
+const int FLAG_FRAMES = 4;               // flag frames are 16x32, in the row at top = 16
+const float FLAG_FRAME_TIME = 0.15f;     // seconds per flag frame
+float objectTime = 0;                    // seconds played, moves the flag, strawberries and crystals
+float springTimer = 0;                   // more than 0 = the spring is stretched
 //=======RocksSprites========
 IntRect rockTiles[16] = {
     IntRect(480,240,8,8),
@@ -176,6 +213,7 @@ void initObjects();
 void startNewGame();
 void loadRoom (int roomID);
 void rendering(RenderWindow& window);
+void drawObject(RenderWindow& window, IntRect rect, float x, float y);
 void renderRoomAndHUD(RenderWindow& window);
 void loadRoomAndRespawn(int roomIndex);
 char getTileAt(int x, int y);
@@ -211,10 +249,15 @@ void drawLeaderboard(RenderWindow& window);
 void drawPauseMenu(RenderWindow& window);
 void updateAnimation(float dt) ;
 void drawHud(RenderWindow& window);
+void spawnDeathParticles(float x, float y);   
+void updateParticles(float dt);               
+void drawParticles(RenderWindow& window);     
+bool loadSounds();
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
 void handleCrumblePlatforms();
 void resetCrumbles();
+string timer(float seconds);
 
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
@@ -239,7 +282,10 @@ int main() {
         cin.get();
         return 1;
     }
-
+        if (!loadSounds()) {
+        cin.get();
+        return 1;
+    }
     loadRoom(0);
 
     Clock clock;
@@ -304,6 +350,7 @@ int main() {
                     players[currentPlayer].StrawberriesCollected = 0;
                     players[currentPlayer].TotalDeaths = 0;
                     players[currentPlayer].RoomsCleared = 0;
+                    players[currentPlayer].BestTime = 0; 
                     startNewGame();
                     state = "playing";
                 }
@@ -324,11 +371,17 @@ int main() {
 
         // game logic runs only while playing
         if (state == "playing") {
+            runTime += dt; 
             updateMovement(dt);
             updateAnimation(dt);
             handleSpringsAndCrystals();
             handleCrumblePlatforms();
             handleHazardsStrawberriesAndExit();
+            updateParticles(dt);
+        }
+        // the music was paused for the win continue it once we leave the win screen
+        if (state != "win" && music.getStatus() == Music::Paused) {
+            music.play();
         }
         // draw the active screen
         window.clear(Color(10, 10, 10));
@@ -338,6 +391,7 @@ int main() {
         else if (state == "leaderboard") drawLeaderboard(window);
         else if (state == "playing"){
             rendering(window);
+            drawParticles(window);
             drawHud(window);
         }
         else if (state == "paused")      drawPauseMenu(window);
@@ -351,14 +405,14 @@ int main() {
 
 bool loadMadelineImages() {
     redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png");
-    blueTexture.loadFromFile("../assets/madeline_blue.png");
+    blueTexture.loadFromFile("../assets/madeline_dash.png");
 
     if (!redTexture.loadFromFile("../assets/TEXTURE_ATLAS.png")) {
         cout << "Failed to load TEXTURE_ATLAS.png\n";
         return false;
     }
 
-    if (!blueTexture.loadFromFile("../assets/madeline_blue.png")) {
+    if (!blueTexture.loadFromFile("../assets/madeline_dash.png")) {
         cout << "Failed to load madeline_blue.png\n";
         return false;
     }
@@ -376,6 +430,12 @@ bool loadTileAtlas() {
     }
     tileSprite.setTexture(atlasTexture);
     tileSprite.setScale(4, 4);   // 8px tile -> 32px TILE
+    if (!objectTexture.loadFromFile("../assets/objects.png")) {
+        cout << "Failed to load objects.png\n";
+        return false;
+    }
+    objectSprite.setTexture(objectTexture);
+    objectSprite.setScale(OBJECT_SCALE, OBJECT_SCALE);
         for (int i = 0; i < 3; i++) {
         if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
             cout << "Failed to load bg" << i << ".png\n";
@@ -512,6 +572,7 @@ void startNewGame(){
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
+    runTime = 0;
 }
 
 void loadRoom (int roomID) {
@@ -532,10 +593,16 @@ void loadRoom (int roomID) {
     madeline.IsDashing = false;
 }
 
+// draws one picture from objects.png with its top left corner at (x, y)
+void drawObject(RenderWindow& window, IntRect rect, float x, float y) {
+    objectSprite.setTextureRect(rect);
+    objectSprite.setPosition(x, y);
+    window.draw(objectSprite);
+}
+
 void rendering(RenderWindow& window){
     //render Room
     window.draw(bgSprite[currentRoom]);
-    RectangleShape tile(Vector2f(TILE, TILE));
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
             char currentTileChar = getTileAt(r, c);
@@ -563,47 +630,52 @@ void rendering(RenderWindow& window){
                 continue;
             }
             else if (currentTileChar == '^') {
-                tile.setFillColor(Color(255, 0, 0)); //spikes
-            } 
-            else if (currentTileChar == 'S') {
-                tile.setFillColor(Color(255, 165, 0)); //spring
-            } 
-            else if (currentTileChar == 'E') {
-                tile.setFillColor(Color(0, 0, 255)); //exit
-            } 
-            else {
-                continue; //empty space
+                drawObject(window, SPIKE_RECT, c * TILE, r * TILE);
             }
-            tile.setPosition(c * TILE, r * TILE);
-            window.draw(tile);
+            else if (currentTileChar == 'S') {
+                if (springTimer > 0) drawObject(window, SPRING_UP_RECT, c * TILE, r * TILE);
+                else                 drawObject(window, SPRING_RECT, c * TILE, r * TILE);
+            }
+            else if (currentTileChar == 'E') {
+                int flagFrame = (int)(objectTime / FLAG_FRAME_TIME) % FLAG_FRAMES;   // 0, 1, 2, 3
+                IntRect flagRect(flagFrame * 16, 16, 16, 32);
+                drawObject(window, flagRect, c * TILE, (r - 1) * TILE);   // 2 tiles tall, so start 1 tile higher
+            }
         }
     }
 
-    //render srawberries
-    CircleShape berry(TILE / 3);
-    berry.setFillColor(Color::Red);
+    // strawberries and crystals float up and down by 3 pixels
+    int floatY = sin(objectTime * 3) * 3;
+
+    //render strawberries
     for (int i = 0; i < strawberryCount; i++) {
         if (strawberries[i].RoomID != currentRoom) continue;
         if (strawberries[i].IsCollected) continue;
-        berry.setPosition(strawberries[i].X + 5, strawberries[i].Y + 5);
-        window.draw(berry);
+        drawObject(window, BERRY_RECT, strawberries[i].X, strawberries[i].Y + floatY);
     }
 
     //render dash crystals
-    RectangleShape gem(Vector2f(TILE / 2, TILE / 2));
-    gem.setRotation(45);
     for (int i = 0; i < crystalCount; i++) {
         if (crystals[i].RoomID != currentRoom) continue;
-
-        if (crystals[i].IsActive) {
-            gem.setFillColor(Color::Green);
-        }
-        else {
-            gem.setFillColor(Color(0, 255, 0, 60));     // faded while it respawns
-        }
-        gem.setPosition(crystals[i].X + TILE / 2, crystals[i].Y + 4);
-        window.draw(gem);
+        if (crystals[i].IsActive) drawObject(window, CRYSTAL_RECT, crystals[i].X, crystals[i].Y + floatY);
+        else                      drawObject(window, CRYSTAL_USED_RECT, crystals[i].X, crystals[i].Y);   // outline while it respawns
     }
+       // ---- Madeline ----
+    // blue hair = dash is used, normal hair = dash is ready
+    setMadelineColor(madeline.IsDashing || !madeline.CanDash);
+
+    IntRect rect;
+    float dashTime = DASH_DURATION - madeline.DashTimer;   // seconds since the dash started
+    if (madeline.IsDashing) {
+        int dashFrame = dashTime / DASH_DURATION * DASH_FRAMES;   // 0, 1, 2
+        if (dashFrame >= DASH_FRAMES) dashFrame = DASH_FRAMES - 1;
+
+        int top = DASH_SIDE_TOP;
+        if (madeline.DashDirX == 0) top = DASH_UP_TOP;
+        rect = IntRect(dashFrame * DASH_W, top, DASH_W, FRAME_H);
+    }
+    else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
 
 
     //render crumbling platforms
@@ -631,16 +703,28 @@ if (madeline.IsDashing) {
     madelineSprite.setTexture(redTexture);
     if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
     else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+  
     madelineSprite.setTextureRect(rect);
-}
+    madelineSprite.setOrigin(rect.width / 2.f, rect.height);
+    madelineSprite.setScale(MADELINE_SCALE * madeline.FacingDirX, MADELINE_SCALE);
 
-float scale = MADELINE_SCALE;
-if (madeline.IsDashing) scale = (FRAME_H * MADELINE_SCALE) / rect.height;
-madelineSprite.setOrigin(rect.width / 2.f, rect.height);
-madelineSprite.setScale(scale * madeline.FacingDirX, scale);
-madelineSprite.setPosition(madeline.X + madeline.width / 2.f, madeline.Y + madeline.height);
+    float drawX = madeline.X + madeline.width / 2.f;
+    float drawY = madeline.Y + madeline.height;
 
-window.draw(madelineSprite);
+    // trail: 3 faded copies behind her while dashing
+    if (madeline.IsDashing) {
+        for (int i = 3; i >= 1; i--) {
+            float back = i * 32;                      // how far behind her, in pixels
+            if (back > dashTime * 700) continue;      // she has not moved that far yet
+            madelineSprite.setColor(Color(120, 190, 255, 220 - i * 50));
+            madelineSprite.setPosition(drawX - madeline.DashDirX * back, drawY - madeline.DashDirY * back);
+            window.draw(madelineSprite);
+        }
+        madelineSprite.setColor(Color::White);        // back to normal colours
+    }
+
+    madelineSprite.setPosition(drawX, drawY);
+    window.draw(madelineSprite);
 }
 
 char getTileAt(int x, int y){
@@ -710,8 +794,9 @@ void updateMovement(float dt) {
             madeline.VelocityX = 200;
         }
 
-        if (Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space) && madeline.IsOnGround) {
+        if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
             madeline.VelocityY = -435;
+            jumpSound.play();
         }
         
         madeline.VelocityY += gravity * dt;
@@ -738,6 +823,10 @@ void updateMovement(float dt) {
     // Updating madeline.IsOnGround after the last position in this frame
 
     checkIsOnGround();
+
+    if (madeline.IsOnGround && !madeline.IsDashing){
+        madeline.CanDash = true;
+    }
 }
 
 
@@ -768,6 +857,8 @@ void handleSpringsAndCrystals(){
             if (getTileAt(r, c) == 'S' && touches(c * TILE, r * TILE) && madeline.VelocityY >= 0) {
 
                 madeline.VelocityY = -JUMP_SPEED * SPRING_MULTIPLIER; //lma ylms el spring y3ml jump *2
+                springTimer = 0.2f;   // show the stretched spring for 0.2 seconds
+                springSound.play();
                 madeline.IsOnGround = false;   // mb2tash 3la el ground 3ashan y3ml jump tani
                 madeline.CanDash = true;
             }
@@ -779,10 +870,12 @@ void handleHazardsStrawberriesAndExit(){
     for (int i = 0; i < strawberryCount; i++) {
         if (touches(strawberries[i].X, strawberries[i].Y) && strawberries[i].RoomID == currentRoom && !strawberries[i].IsCollected) {
             strawberries[i].IsCollected = true;
+            strawberrySound.play();
             players[currentPlayer].StrawberriesCollected += 1;
             madeline.Score += strawberries[i].PointsValue;
             players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
         }
+    } // wahby check ana zawedt braces 3alashan lama yeegy ye7seb el strawberries ye7sebha lewa7daha 3alashan law mafeesh braces msh haykamel el loops (claude) 
             // handling el exit 'E'
     for (int r = 0; r < ROWS; r++) {
         for (int c = 0; c < COLS; c++) {
@@ -792,11 +885,17 @@ void handleHazardsStrawberriesAndExit(){
                 if (currentRoom + 1 > players[currentPlayer].RoomsCleared) {
                     players[currentPlayer].RoomsCleared = currentRoom + 1;
                 }
-
+                
                 if (currentRoom + 1 < ROOMS_READY) {
+                    exitSound.play();
                     loadRoom(currentRoom + 1);   // nro7 lel room elly ba3daha
                 }
                 else {
+                    if (players[currentPlayer].BestTime == 0 || runTime < players[currentPlayer].BestTime) {
+                            players[currentPlayer].BestTime = runTime;
+                    }
+                    music.pause();
+                    winSound.play();
                     state = "win";       // 5allas kol el rooms
                 }
                 return;
@@ -804,16 +903,18 @@ void handleHazardsStrawberriesAndExit(){
         }
     }
 
-     }
+
 
     // handling spikes and falling out of the room
     if (touchingspikes() || isoutofbounds()) {
+        spawnDeathParticles(madeline.X, madeline.Y);
+        deathSound.play();
         respawnPlayer(currentRoom);
         cout << "Deaths: " << madeline.DeathCount << "\n";
         return;
     }
 }
-    //lesa fadel el hazard collision (spikes), w el room transition aw el exit w momken n2asem
+    //lesa fadel el room transition aw el exit w momken n2asem
     //w n5ally kol wa7da function 3ashan yeb2a andaf azon
 
 
@@ -837,6 +938,8 @@ void respawnPlayer(int roomID){
 
 
 void updateAnimation(float dt) {
+    objectTime += dt;
+    springTimer -= dt;
     if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
     if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
 
@@ -1031,6 +1134,7 @@ void submitName() {
     players[playerCount].StrawberriesCollected = 0;
     players[playerCount].TotalDeaths = 0;
     players[playerCount].RoomsCleared = 0;
+    players[playerCount].BestTime = 0;  
     currentPlayer = playerCount;
     playerCount++;
 
@@ -1110,6 +1214,61 @@ bool loadIcons() {
         cout << "Failed to load icon_rooms.png\n";
         return false;
     }
+    if (!iconTime.loadFromFile("../assets/icon_time.png")) {
+        cout << "Failed to load icon_time.png\n";
+        return false;
+    }
+    return true;
+}
+
+
+bool loadSounds() {
+    if (!jumpBuffer.loadFromFile("../assets/jump.wav")) {
+        cout << "Failed to load jump.wav\n";
+        return false;
+    }
+    if (!strawberryBuffer.loadFromFile("../assets/Strawberry.wav")) {
+        cout << "Failed to load Strawberry.wav\n";
+        return false;
+    }
+    if (!deathBuffer.loadFromFile("../assets/Death.wav")) {
+        cout << "Failed to load Death.wav\n";
+        return false;
+    }
+    if (!dashBuffer.loadFromFile("../assets/Dash.wav")) {
+        cout << "Failed to load Dash.wav\n";
+        return false;
+    }
+    if (!springBuffer.loadFromFile("../assets/spring.wav")) {
+    cout << "Failed to load spring.wav\n";
+    return false;
+    }
+    if (!exitBuffer.loadFromFile("../assets/Nextlevel.wav")) {
+    cout << "Failed to load Nextlevel.wav\n";
+    return false;
+    }
+    if (!winBuffer.loadFromFile("../assets/Win.wav")) {
+    cout << "Failed to load Win.wav\n";
+    return false;
+    }
+
+    jumpSound.setBuffer(jumpBuffer);
+    strawberrySound.setBuffer(strawberryBuffer);
+    deathSound.setBuffer(deathBuffer);
+    dashSound.setBuffer(dashBuffer);
+    springSound.setBuffer(springBuffer);
+    exitSound.setBuffer(exitBuffer);
+    winSound.setBuffer(winBuffer);
+
+    // background music
+    if (!music.openFromFile("../assets/Music.flac")) {
+        cout << "Failed to load Music.flac\n";
+        return false;
+    }
+    music.setLoop(true);      // start again when it ends
+    music.setVolume(40);      // 0-100, quieter so the effects can be heard
+    music.play();
+
     return true;
 }
 
@@ -1150,7 +1309,7 @@ void drawLeaderboard(RenderWindow& window) {
         }
     }
 
-    float colRank = 150, colName = 200, colBest = 420, colBerry = 530, colDeath = 640, colRooms = 750;
+   float colRank = 110, colName = 160, colBest = 380, colBerry = 480, colDeath = 580, colRooms = 680, colTime = 780;
 
     // el header: "#" w "Name" kalam, w el ba2y icons
     Color headerColor(150, 160, 200);
@@ -1160,12 +1319,18 @@ void drawLeaderboard(RenderWindow& window) {
     drawIcon(window, iconStrawberry, colBerry, 90);
     drawIcon(window, iconDeaths,     colDeath, 90);
     drawIcon(window, iconRooms,      colRooms, 90);
+    drawIcon(window, iconTime,       colTime,  90);
 
     // kol player f satr
     for (int i = 0; i < playerCount; i++) {
         int p = order[i];
         float y = 130 + i * 29;
-
+        // el wa2t: "--" law lessa ma5allas4 kol el rooms
+    string timeText = "--";
+        if (players[p].BestTime > 0) {
+        timeText = timer(players[p].BestTime);
+        }
+        drawTextAt(window, timeText, colTime, y, 20, Color::White);
         drawTextAt(window, to_string(i + 1),                            colRank,  y, 20, Color::White);
         drawTextAt(window, players[p].Name,                             colName,  y, 20, Color::White);
         drawTextAt(window, to_string(players[p].BestScore),             colBest,  y, 20, Color::White);
@@ -1211,6 +1376,8 @@ void drawHud(RenderWindow& window) {
     // top right, second line: score
     drawIcon(window, iconBest, rightX, line2Y);
     drawTextAt(window, to_string(madeline.Score), rightX + gap, line2Y, 20, Color::White);
+    // top center: el speedrun timer
+    drawTextCentered(window, timer(runTime), line1Y, 26, Color::White);
 }
 
 // el pause menu: el game mestany wara, w fo2eh shasha soda nos shafafa w el buttons
@@ -1250,7 +1417,8 @@ void drawWinScreen(RenderWindow& window) {
 
     drawIcon(window, iconBest, centerX + 100, statsY);
     drawTextAt(window, to_string(players[currentPlayer].BestScore), centerX + 100 + gap, statsY, 22, Color::White);
-
+    // el wa2t elly 5allas feeh
+    drawTextCentered(window, "Time: " + timer(runTime), 260, 30, Color(255, 220, 120));
     // label badal el buttons
     drawTextCentered(window, "Press Enter to see the leaderboard", 320, 22, Color(150, 160, 200));
 }
@@ -1272,10 +1440,13 @@ void handleDash(float dt) {
             if (Keyboard::isKeyPressed(Keyboard::W))
                 madeline.DashDirY = -1;
 
+            if (Keyboard::isKeyPressed(Keyboard::S))
+                madeline.DashDirY = 1;
+
             
             if (madeline.DashDirX == 0 &&
                 madeline.DashDirY == 0) {
-                madeline.DashDirX = 1;
+                madeline.DashDirX = madeline.FacingDirX;
             }
 
             // unit vector
@@ -1290,6 +1461,7 @@ void handleDash(float dt) {
             madeline.DashTimer = DASH_DURATION;
             madeline.IsDashing = true;
             madeline.CanDash = false;
+            dashSound.play();
         }
     }
     shiftWasPressed = shiftPressed;
@@ -1363,4 +1535,58 @@ void handleCrumblePlatforms() {
             }
         }
     }
+}
+// turns on every drop at (x, y) with a random speed, so they spray out
+void spawnDeathParticles(float x, float y) {
+for (int i = 0; i < MAX_PARTICLES; i++) {
+    particles[i].X = x + madeline.width / 2;
+    particles[i].Y = y + madeline.height / 2;
+
+    particles[i].VelocityX = rand() % 401 - 200;
+    particles[i].VelocityY = - (rand() % 301) - 100;
+    
+    particles[i].Life = 0.5 + (rand() % 50) / 100.0;
+    particles[i].IsActive = true;
+    }
+}
+// moves every active drop: gravity, position, and counting down its life
+void updateParticles(float dt) {
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        if (!particles[i].IsActive) continue;          // skip drops that are off
+        //the dt which is the frame betet7arak 1/60 seconds per frame so we use that in our movements
+        particles[i].VelocityY += 900 * dt;            // gravity pulls it down a bit more each frame
+        particles[i].X += particles[i].VelocityX * dt; // move sideways by this frame's share
+        particles[i].Y += particles[i].VelocityY * dt; // move up/down by this frame's share
+
+        particles[i].Life -= dt;                       // this frame's time is used up
+        if (particles[i].Life <= 0) {
+            particles[i].IsActive = false;             // time's up: this drop disappears
+        }
+    }
+}
+// draws every active drop as a small red square
+void drawParticles(RenderWindow& window) {
+    RectangleShape drop(Vector2f(4, 4));          // one 4x4 square, reused for every drop
+    drop.setFillColor(Color(170, 0, 0));          // dark blood red
+
+    for (int i = 0; i < MAX_PARTICLES; i++) {
+        if (!particles[i].IsActive) continue;     // skip drops that are off
+        drop.setPosition(particles[i].X, particles[i].Y);   // move the square to this drop
+        window.draw(drop);                                  // draw it there
+    }
+}
+
+// bt7awel el sawany le shakl "m:ss.cc" (minutes : seconds . centiseconds)
+string timer(float seconds) {
+    int total = seconds * 100;          // el wa2t kollo b-el centiseconds (1/100 sanya)
+    int minutes = total / 6000;         // 6000 centiseconds = 1 minute
+    int secs = (total / 100) % 60;      // el sawany elly fadla ba3d el minutes
+    int cs = total % 100;               // el centiseconds elly fadla
+
+    string result = to_string(minutes) + ":";
+    if (secs < 10) result += "0";       // 5 -> "05"
+    result += to_string(secs) + ".";
+    if (cs < 10) result += "0";         // 7 -> "07"
+    result += to_string(cs);
+    return result;
 }
