@@ -1440,7 +1440,7 @@ void loadPlayers() {
     int count = 0 ; 
     PlayerRecord p ; 
     while(count < MAX_PLAYERS && getline(file , p.Name)){
-        file >> p.BestScore >> p.BestTime >> p.RoomsCleared >> p.TotalDeaths 
+        file >> p.BestScore >> p.StrawberriesCollected >> p.TotalDeaths >> p.RoomsCleared 
         >> p.StrawberriesCollected ;
         if(!file) break ; 
         file.ignore(1000 , '\n') ; 
