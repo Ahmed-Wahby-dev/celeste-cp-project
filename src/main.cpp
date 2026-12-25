@@ -4,6 +4,7 @@
 #include <iostream>
 #include <cmath>
 #include <cstdlib> //for using the rand() in the death particles generator
+#include <fstream> //file i/o library
 using namespace std;
 using namespace sf;
 
@@ -27,10 +28,10 @@ const float BTN_X = (COLS * TILE - BTN_W) / 2.f;   // centered
 const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
+const string SAVE_FILE = "../assets/players.txt";
 const int MAX_CRUMBLES = 10;           // max el crumble tiles elly momken yeb2o fel room wa7da
 const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
 const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
- 
 
 struct PlayerRecord {
     string Name;
@@ -258,13 +259,19 @@ void drawWinScreen(RenderWindow& window);
 void handleCrumblePlatforms();
 void resetCrumbles();
 string timer(float seconds);
-
+void savePlayers();
+void loadPlayers();
+void saveRoomGrid(int room);
+void loadRoomGrid(int room);
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
     initRooms();
+    for (int i = 0 ; i < ROOMS_READY ; i++){
+        loadRoomGrid(i) ; 
+    }
     initObjects();
-
+    loadPlayers(); 
     if (!loadMadelineImages()){
         cin.get();
         return 1;
@@ -399,7 +406,7 @@ int main() {
         window.display();
 
     }   
-
+    savePlayers();
     return 0;
 }   
 
@@ -660,24 +667,6 @@ void rendering(RenderWindow& window){
         if (crystals[i].IsActive) drawObject(window, CRYSTAL_RECT, crystals[i].X, crystals[i].Y + floatY);
         else                      drawObject(window, CRYSTAL_USED_RECT, crystals[i].X, crystals[i].Y);   // outline while it respawns
     }
-       // ---- Madeline ----
-    // blue hair = dash is used, normal hair = dash is ready
-    setMadelineColor(madeline.IsDashing || !madeline.CanDash);
-
-    IntRect rect;
-    float dashTime = DASH_DURATION - madeline.DashTimer;   // seconds since the dash started
-    if (madeline.IsDashing) {
-        int dashFrame = dashTime / DASH_DURATION * DASH_FRAMES;   // 0, 1, 2
-        if (dashFrame >= DASH_FRAMES) dashFrame = DASH_FRAMES - 1;
-
-        int top = DASH_SIDE_TOP;
-        if (madeline.DashDirX == 0) top = DASH_UP_TOP;
-        rect = IntRect(dashFrame * DASH_W, top, DASH_W, FRAME_H);
-    }
-    else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
-    else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
-
-
     //render crumbling platforms
     RectangleShape crumbleBlock(Vector2f(TILE, TILE));
     crumbleBlock.setFillColor(Color(150, 150, 150));   // grey
@@ -695,15 +684,23 @@ void rendering(RenderWindow& window){
         window.draw(crumbleBlock);
     }
 
-   IntRect rect;
-if (madeline.IsDashing) {
-    madelineSprite.setTexture(blueTexture, true);   // true = show the whole blue image
-    rect = madelineSprite.getTextureRect();
-} else {
-    madelineSprite.setTexture(redTexture);
-    if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
-    else           rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
-  
+       // ---- Madeline ----
+    // blue hair = dash is used, normal hair = dash is ready
+    setMadelineColor(madeline.IsDashing || !madeline.CanDash);
+
+    IntRect rect;
+    float dashTime = DASH_DURATION - madeline.DashTimer;   // seconds since the dash started
+    if (madeline.IsDashing) {
+        int dashFrame = dashTime / DASH_DURATION * DASH_FRAMES;   // 0, 1, 2
+        if (dashFrame >= DASH_FRAMES) dashFrame = DASH_FRAMES - 1;
+
+        int top = DASH_SIDE_TOP;
+        if (madeline.DashDirX == 0) top = DASH_UP_TOP;
+        rect = IntRect(dashFrame * DASH_W, top, DASH_W, FRAME_H);
+    }
+    else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
+    else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
+
     madelineSprite.setTextureRect(rect);
     madelineSprite.setOrigin(rect.width / 2.f, rect.height);
     madelineSprite.setScale(MADELINE_SCALE * madeline.FacingDirX, MADELINE_SCALE);
@@ -765,10 +762,8 @@ if ((madeline.X + madeline.width) < 0) {
 return false;
 }
 
-bool isSolid(int x, int y)
-{
-    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X')
-    {
+bool isSolid(int x, int y){
+    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X'){
         return true;
     }
     return false;
@@ -894,6 +889,7 @@ void handleHazardsStrawberriesAndExit(){
                     if (players[currentPlayer].BestTime == 0 || runTime < players[currentPlayer].BestTime) {
                             players[currentPlayer].BestTime = runTime;
                     }
+                    savePlayers();
                     music.pause();
                     winSound.play();
                     state = "win";       // 5allas kol el rooms
@@ -928,6 +924,7 @@ void respawnPlayer(int roomID){
     madeline.FacingDirY = 0;
 
     madeline.DeathCount += 1;
+    players[currentPlayer].TotalDeaths += 1;   
     madeline.Score -= 50;
     if (madeline.Score < 0){
         madeline.Score = 0;
@@ -1524,6 +1521,8 @@ void handleCrumblePlatforms() {
             // shrot el moot
             if (py >= (ROWS - 1) * TILE && touches(px, py)
                 && madeline.Y + madeline.height > py + TILE / 2) {
+                spawnDeathParticles(madeline.X, madeline.Y);
+                deathSound.play();
                 respawnPlayer(currentRoom);
             }
 
@@ -1589,4 +1588,86 @@ string timer(float seconds) {
     if (cs < 10) result += "0";         // 7 -> "07"
     result += to_string(cs);
     return result;
+}
+
+void savePlayers(){
+    ofstream file(SAVE_FILE) ; 
+    if (!file){
+        cout << "failed to save players.txt" ; 
+        return ; 
+    }
+
+    for(int i = 0 ; i < playerCount ; i++){
+        file << players[i].Name << '\n' ; 
+        file << players[i].BestScore << " " << players[i].StrawberriesCollected << " " 
+        << players[i].TotalDeaths << " " << players[i].RoomsCleared << " " << players[i].BestTime << '\n' ; 
+    }
+}
+
+
+void loadPlayers() { 
+    ifstream file(SAVE_FILE) ; 
+    if(!file){
+        cout << "No Saved files found ... Using default players " ; 
+        return ; 
+    }
+    int count = 0 ; 
+    PlayerRecord p ; 
+    while(count < MAX_PLAYERS && getline(file , p.Name)){
+        file >> p.BestScore >> p.StrawberriesCollected >> p.TotalDeaths >> p.RoomsCleared 
+        >> p.StrawberriesCollected ;
+        if(!file) break ; 
+        file.ignore(1000 , '\n') ; 
+        players[count] = p ;
+        count++ ;  
+    }
+   if (count > 0) playerCount = count ; 
+}
+void saveRoomGrid(int room){
+    ofstream file("../assets/room" + to_string(room) + ".txt") ; 
+    if (!file){
+        cout << "failed to save room " << room << ".txt\n" ; 
+        return ; 
+    }
+    for(int r = 0 ; r < ROWS ; r++){
+        for(int c = 0 ; c < COLS ; c++ ){
+            file << rooms[room].Grid[r][c] ; 
+        }
+        file << '\n' ; 
+    }
+
+}
+
+
+
+void loadRoomGrid(int room){
+      ifstream file("../assets/room" + to_string(room) + ".txt");
+    if (!file) {
+        saveRoomGrid(room);
+        return;
+    }
+    RoomMap temp ; 
+    temp.RoomID = room ; 
+    bool hasSpawn = false ; 
+    string line ; 
+    for(int r = 0 ; r < ROWS ; r++){
+        if(!getline(file , line) || line.size() < COLS){
+             cout << "room" << room << ".txt: line " << r + 1 << " is missing or too short\n";
+            return;
+        
+    }
+   for(int c = 0 ; c < COLS ; c++){
+    temp.Grid[r][c] = line[c] ; 
+    if(line[c] == 'P'){
+        temp.SpawnX = c * TILE ; 
+        temp.SpawnY = r * TILE ; 
+        hasSpawn = true ; 
+    }
+   }
+}
+if(!hasSpawn){
+    cout << "room" << room << ".txt has no spawn (P) \n " ; 
+    return ; 
+}
+rooms[room] = temp ; 
 }
