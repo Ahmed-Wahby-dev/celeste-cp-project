@@ -27,6 +27,8 @@ const float BTN_Y = 200;                          // first button's y
 const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
 const float MAX_STAMINA = 100;
+const float STAMINA_DRAIN = 90;
+const float STAMINA_REGEN = 30;
 
 struct PlayerRecord {
     string Name;
@@ -240,6 +242,7 @@ void drawParticles(RenderWindow& window);     // draw the drops
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
 void drawStaminaBar(RenderWindow& window);
+void handleVerticalInput(float dt);
 string timer(float seconds);
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
@@ -664,6 +667,8 @@ void rendering(RenderWindow& window){
 
     madelineSprite.setPosition(drawX, drawY);
     window.draw(madelineSprite);
+
+    drawStaminaBar(window);
 }
 
 char getTileAt(int x, int y){
@@ -704,81 +709,65 @@ if ((madeline.X + madeline.width) < 0) {
 return false;
 }
 
-bool isSolid(int x, int y){
-    if (getTileAt(x, y) == '#'){
+bool isSolid(int x, int y) {
+
+    // Check if the coordinates are outside the room
+    if (x < 0 || x >= ROWS || y < 0 || y >= COLS) {
         return true;
     }
-    return false;
+
+    return getTileAt(x, y) == '#';
 }
 
 void updateMovement(float dt) {
-    const float gravity = 900; //test m5aleeha zero l7ad ma ne3mel el collision resolution
 
     checkIsOnGround();
-    
-    handleDash(dt);
-    
-    if (!madeline.IsDashing) {
-        madeline.VelocityX = 0;
 
-        //Reading Input
+    handleDash(dt);
+
+    if (!madeline.IsDashing) {
+
+        // Reading horizontal input
+        madeline.VelocityX = 0;
 
         if (Keyboard::isKeyPressed(Keyboard::A)) {
             madeline.VelocityX = -200;
         }
-        if (Keyboard::isKeyPressed(Keyboard::D))
-        {
+
+        if (Keyboard::isKeyPressed(Keyboard::D)) {
             madeline.VelocityX = 200;
         }
-
-        if (madeline.IsTouchingWall && Keyboard::isKeyPressed(Keyboard::W)) {
-
-            madeline.IsClimbing = true;
-            madeline.VelocityY = -150;
-
-        }
-        else {
-
-            madeline.IsClimbing = false;
-
-            if ((Keyboard::isKeyPressed(Keyboard::W) || Keyboard::isKeyPressed(Keyboard::Space)) && madeline.IsOnGround) {
-                madeline.VelocityY = -435;
-            }
-
-            madeline.VelocityY += gravity * dt;
-}
-        
     }
-    
-    // Updating the X position after taking user's input
 
+    // Updating X position
     madeline.X += madeline.VelocityX * dt;
 
-    // Checking if the X position collides with anything and handling it
-
+    // Handling wall collisions
     handleWallCollisions();
 
-    // Updating the Y position after taking user's input
+    // Handling climbing, jumping, and gravity
+    if (!madeline.IsDashing) {
+        handleVerticalInput(dt);
+    }
 
+    // Updating Y position
     madeline.Y += madeline.VelocityY * dt;
 
-    // Checking if madeline is on ground and if the Y position collides with anything and handling it
-
+    // Handling ground and ceiling collisions
     checkIsOnGround();
     handleVerticalCollisions();
-    
-    // Updating madeline.IsOnGround after the last position in this frame
-
     checkIsOnGround();
 
-    if (madeline.IsOnGround && !madeline.IsDashing){
+    // Restoring dash
+    if (madeline.IsOnGround && !madeline.IsDashing) {
         madeline.CanDash = true;
     }
-    if(madeline.IsOnGround) {
+
+    // Restoring stamina
+    if (madeline.IsOnGround) {
         madeline.Stamina = MAX_STAMINA;
     }
 }
-
 
 void handleSpringsAndCrystals(){
     //handle Crystals
@@ -969,7 +958,7 @@ void handleWallCollisions() {
             Col = (madeline.X + madeline.width) / TILE;
         }
         else {
-            Col = madeline.X / TILE - 1;
+            Col = (madeline.X - 1) / TILE;       
         }
 
         int topRow = madeline.Y / TILE;
@@ -1000,11 +989,14 @@ void handleVerticalCollisions() {
     // Handling Ceiling Collisions
 
     if (madeline.VelocityY < 0) {
-        int row = madeline.Y / TILE;
+
+        int row = (int)floor(madeline.Y / TILE);
+
         int leftCol = madeline.X / TILE;
         int rightCol = (madeline.X + madeline.width - 1) / TILE;
 
         if (isSolid(row, leftCol) || isSolid(row, rightCol)) {
+
             float tileBottom = (row + 1) * TILE;
 
             madeline.Y = tileBottom;
@@ -1438,19 +1430,36 @@ void drawParticles(RenderWindow& window) {
     }
 }
 
-// wall climbing wel stamina 
-
 // Stamina Bar
 
 void drawStaminaBar(RenderWindow& window) {
-    drawTextCentered(window, "Stamina", 120, 36, Color::White);
+    // only show it while climbing
+    if (!madeline.IsClimbing || madeline.IsDashing) return;
 
-    RectangleShape box(Vector2f(320, 50));
-    box.setPosition((COLS * TILE - 320) / 2.f, 190);
-    box.setFillColor(Color(20, 20, 40));
-    box.setOutlineColor(Color(234, 239, 29));
-    box.setOutlineThickness(3);
-    window.draw(box);
+    const float barW = 32;
+    const float barH = 5;
+
+    // centered above her head
+    float x = madeline.X + madeline.width / 2.f - barW / 2.f;
+    float y = madeline.Y - 10;
+
+    float fraction = madeline.Stamina / MAX_STAMINA;   // 1 = full, 0 = empty
+
+    // dark background
+    RectangleShape back(Vector2f(barW, barH));
+    back.setPosition(x, y);
+    back.setFillColor(Color(20, 20, 40));
+    back.setOutlineColor(Color::Black);
+    back.setOutlineThickness(1);
+    window.draw(back);
+
+    // colored part, shrinks as stamina drains
+    RectangleShape fill(Vector2f(barW * fraction, barH));
+    fill.setPosition(x, y);
+    if (fraction > 0.5f)       fill.setFillColor(Color(45, 239, 29));   // green
+    else if (fraction > 0.25f) fill.setFillColor(Color(234, 239, 29));  // yellow
+    else                       fill.setFillColor(Color(230, 40, 40));   // red
+    window.draw(fill);
 }
 
 // bt7awel el sawany le shakl "m:ss.cc" (minutes : seconds . centiseconds)
@@ -1466,4 +1475,49 @@ string timer(float seconds) {
     if (cs < 10) result += "0";         // 7 -> "07"
     result += to_string(cs);
     return result;
+}
+
+void handleVerticalInput(float dt) {
+    const float gravity = 900;
+
+    int ceilingRow = (int)floor(madeline.Y / TILE);
+    int leftCol = madeline.X / TILE;
+    int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+    bool hasCeilingAbove =
+        isSolid(ceilingRow, leftCol) ||
+        isSolid(ceilingRow, rightCol);
+
+    bool wantsToClimb =
+        madeline.IsTouchingWall &&
+        Keyboard::isKeyPressed(Keyboard::W) &&
+        !hasCeilingAbove;
+
+    if (wantsToClimb && madeline.Stamina > 0) {
+        madeline.IsClimbing = true;
+        madeline.VelocityY = -150;
+
+        madeline.Stamina -= STAMINA_DRAIN * dt;
+
+        if (madeline.Stamina < 0)
+            madeline.Stamina = 0;
+    }
+    
+    else {
+        // she just let go of W: stop moving up
+        if (madeline.IsClimbing && !Keyboard::isKeyPressed(Keyboard::W)) {
+            madeline.VelocityY = 0;
+        }
+        madeline.IsClimbing = false;
+
+        // Jumping
+        if ((Keyboard::isKeyPressed(Keyboard::W) ||
+             Keyboard::isKeyPressed(Keyboard::Space)) &&
+             madeline.IsOnGround) {
+            madeline.VelocityY = -435;
+        }
+
+        // Gravity
+        madeline.VelocityY += gravity * dt;
+    }
 }
