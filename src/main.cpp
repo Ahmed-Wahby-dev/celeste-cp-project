@@ -28,7 +28,6 @@ const float DASH_DURATION = 0.15f;
 const int ROOMS_READY = 2;   // 3adad el rooms elly etrasamet 
  
 
-// ---- Structs (fields as in the PDF) ----
 struct PlayerRecord {
     string Name;
     int BestScore;
