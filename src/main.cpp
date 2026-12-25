@@ -262,8 +262,6 @@ void drawParticles(RenderWindow& window);
 bool loadSounds();
 int countStrawberries();
 void drawWinScreen(RenderWindow& window);
-void drawStaminaBar(RenderWindow& window);
-void handleVerticalInput(float dt);
 void handleCrumblePlatforms();
 void resetCrumbles();
 string timer(float seconds);
@@ -271,6 +269,8 @@ void savePlayers();
 void loadPlayers();
 void saveRoomGrid(int room);
 void loadRoomGrid(int room);
+void drawStaminaBar(RenderWindow& window);
+void handleVerticalInput(float dt);
 int main() {
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
@@ -775,20 +775,13 @@ return false;
 }
 
 bool isSolid(int x, int y) {
+
+    // Check if the coordinates are outside the room
     if (x < 0 || x >= ROWS || y < 0 || y >= COLS) {
         return true;
     }
 
-    if (getTileAt(x, y) == '#' || getTileAt(x, y) == 'X') {
-        return true;
-    }
-
-    return false;
-}
-        return true;
-    }
-
-    return getTileAt(x, y) == '#';
+    return getTileAt(x, y) == '#' || getTileAt(x, y) == 'X';   // X = crumble block
 }
 
 void updateMovement(float dt) {
@@ -948,7 +941,6 @@ void respawnPlayer(int roomID){
     madeline.CanDash = true;
     madeline.IsDashing = false;
     madeline.Stamina = MAX_STAMINA;
-
 }
 
 
@@ -1668,50 +1660,6 @@ string timer(float seconds) {
     return result;
 }
 
-void handleVerticalInput(float dt) {
-    const float gravity = 900;
-
-    int ceilingRow = (int)floor(madeline.Y / TILE);
-    int leftCol = madeline.X / TILE;
-    int rightCol = (madeline.X + madeline.width - 1) / TILE;
-
-    bool hasCeilingAbove =
-        isSolid(ceilingRow, leftCol) ||
-        isSolid(ceilingRow, rightCol);
-
-    bool wantsToClimb =
-        madeline.IsTouchingWall &&
-        Keyboard::isKeyPressed(Keyboard::W) &&
-        !hasCeilingAbove;
-
-    if (wantsToClimb && madeline.Stamina > 0) {
-        madeline.IsClimbing = true;
-        madeline.VelocityY = -150;
-
-        madeline.Stamina -= STAMINA_DRAIN * dt;
-
-        if (madeline.Stamina < 0)
-            madeline.Stamina = 0;
-    }
-    else {
-        // she just let go of W: stop moving up
-        if (madeline.IsClimbing && !Keyboard::isKeyPressed(Keyboard::W)) {
-            madeline.VelocityY = 0;
-        }
-        madeline.IsClimbing = false;
-
-        // Jumping
-        if ((Keyboard::isKeyPressed(Keyboard::W) ||
-             Keyboard::isKeyPressed(Keyboard::Space)) &&
-             madeline.IsOnGround) {
-            madeline.VelocityY = -435;
-        }
-
-        // Gravity
-        madeline.VelocityY += gravity * dt;
-    }
-}
-
 void savePlayers(){
     ofstream file(SAVE_FILE) ; 
     if (!file){
@@ -1737,7 +1685,7 @@ void loadPlayers() {
     PlayerRecord p ; 
     while(count < MAX_PLAYERS && getline(file , p.Name)){
         file >> p.BestScore >> p.StrawberriesCollected >> p.TotalDeaths >> p.RoomsCleared 
-        >> p.BestTime ;
+        >> p.StrawberriesCollected ;
         if(!file) break ; 
         file.ignore(1000 , '\n') ; 
         players[count] = p ;
@@ -1776,19 +1724,66 @@ void loadRoomGrid(int room){
         if(!getline(file , line) || line.size() < COLS){
              cout << "room" << room << ".txt: line " << r + 1 << " is missing or too short\n";
             return;
-        }
-        for(int c = 0 ; c < COLS ; c++){
-            temp.Grid[r][c] = line[c] ; 
-            if(line[c] == 'P'){
-                temp.SpawnX = c * TILE ; 
-                temp.SpawnY = r * TILE ; 
-                hasSpawn = true ; 
-            }
-        }
+        
     }
-    if(!hasSpawn){
-        cout << "room" << room << ".txt has no spawn (P) \n " ; 
-        return ; 
+   for(int c = 0 ; c < COLS ; c++){
+    temp.Grid[r][c] = line[c] ; 
+    if(line[c] == 'P'){
+        temp.SpawnX = c * TILE ; 
+        temp.SpawnY = r * TILE ; 
+        hasSpawn = true ; 
     }
-    rooms[room] = temp ; 
+   }
+}
+if(!hasSpawn){
+    cout << "room" << room << ".txt has no spawn (P) \n " ; 
+    return ; 
+}
+rooms[room] = temp ; 
+}
+
+void handleVerticalInput(float dt) {
+    const float gravity = 900;
+
+    int ceilingRow = (int)floor(madeline.Y / TILE);
+    int leftCol = madeline.X / TILE;
+    int rightCol = (madeline.X + madeline.width - 1) / TILE;
+
+    bool hasCeilingAbove =
+        isSolid(ceilingRow, leftCol) ||
+        isSolid(ceilingRow, rightCol);
+
+    bool wantsToClimb =
+        madeline.IsTouchingWall &&
+        Keyboard::isKeyPressed(Keyboard::W) &&
+        !hasCeilingAbove;
+
+    if (wantsToClimb && madeline.Stamina > 0) {
+        madeline.IsClimbing = true;
+        madeline.VelocityY = -150;
+
+        madeline.Stamina -= STAMINA_DRAIN * dt;
+
+        if (madeline.Stamina < 0)
+            madeline.Stamina = 0;
+    }
+    
+    else {
+        // she just let go of W: stop moving up
+        if (madeline.IsClimbing && !Keyboard::isKeyPressed(Keyboard::W)) {
+            madeline.VelocityY = 0;
+        }
+        madeline.IsClimbing = false;
+
+        // Jumping
+        if ((Keyboard::isKeyPressed(Keyboard::W) ||
+             Keyboard::isKeyPressed(Keyboard::Space)) &&
+             madeline.IsOnGround) {
+            madeline.VelocityY = -435;
+            jumpSound.play();
+        }
+
+        // Gravity
+        madeline.VelocityY += gravity * dt;
+    }
 }
