@@ -452,14 +452,15 @@ bool loadTileAtlas() {
     }
     objectSprite.setTexture(objectTexture);
     objectSprite.setScale(OBJECT_SCALE, OBJECT_SCALE);
-        for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
         if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
             cout << "Failed to load bg" << i << ".png\n";
             return false;
         }
         bgSprite[i].setTexture(bgTexture[i]);
         bgSprite[i].setScale(3, 3);   // 320 px -> 960 px
-        bgSprite[i].setPosition(0, ROWS * TILE - bgTexture[i].getSize().y * 3);   // stick to bottom
+        int bgHeight = bgTexture[i].getSize().y; //law esta5demt .getSize().y 3alatool ta7t byeb2a unsigned int fa el bg btetla3 f makan 8alat
+        bgSprite[i].setPosition(0, ROWS * TILE - bgHeight * 3);   // stick to bottom
     }
     return true;
 }
