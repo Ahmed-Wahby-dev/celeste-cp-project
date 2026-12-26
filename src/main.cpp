@@ -171,11 +171,18 @@ const float FRAME_TIME = 0.08f;   // seconds per frame
 bool isRunning = false;
 int animFrame = 0;
 float animTimer = 0.f;
-// dash frames (in madeline_dash.png)
+// dash frames
 const int DASH_FRAMES = 3;
 const int DASH_W = 24;           // every dash frame is 24 px wide
 const int DASH_SIDE_TOP = 20;    // row for left / right / diagonal dashes
 const int DASH_UP_TOP = 40;      // row for a straight up dash
+// climb frames
+const int CLIMB_FRAMES = 4;
+const int CLIMB_X = 120;
+const int CLIMB_TOP = 22;
+const int CLIMB_W = 24;
+const float CLIMB_FRAME_TIME = 0.1f;
+float climbTime = 0;  
 //=======ROOM OBJECTS (objects.png)=========
 Texture objectTexture;
 Sprite objectSprite;
@@ -452,14 +459,15 @@ bool loadTileAtlas() {
     }
     objectSprite.setTexture(objectTexture);
     objectSprite.setScale(OBJECT_SCALE, OBJECT_SCALE);
-        for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
         if (!bgTexture[i].loadFromFile("../assets/bg" + to_string(i) + ".png")) {
             cout << "Failed to load bg" << i << ".png\n";
             return false;
         }
         bgSprite[i].setTexture(bgTexture[i]);
         bgSprite[i].setScale(3, 3);   // 320 px -> 960 px
-        bgSprite[i].setPosition(0, ROWS * TILE - bgTexture[i].getSize().y * 3);   // stick to bottom
+        int bgHeight = bgTexture[i].getSize().y; //law esta5demt .getSize().y 3alatool ta7t byeb2a unsigned int fa el bg btetla3 f makan 8alat
+        bgSprite[i].setPosition(0, ROWS * TILE - bgHeight * 3);   // stick to bottom
     }
     return true;
 }
@@ -473,67 +481,67 @@ void setMadelineColor(bool isBlue) { // hena bnzabt color el madeline hasab dash
 }
 
 void initRooms() {
-    // Room 1: tutorial — jump the spikes, try the spring, climb the steps to the exit
+    // Room 1 (easy): jump the spikes, take the spring up the shaft, then dash left over the wide spike pit
     const char* room0[ROWS] = {
+        "##############################",
         "#............................#",
+        "#.................B..........#",
         "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#....B......................E#",
-        "#........................#####",
-        "#...............B............#",
-        "#...................####.....#",
-        "#............................#",
-        "#.............####...........#",
-        "#.P..S...^^^..####...........#",
-        "####################XXX#######"
-    };
-
-    // Room 2: hop over the spike pits on the pillars, use the spring, then climb left to the exit
-    const char* room1[ROWS] = {
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#...E.......B................#",
-        "#..#####.....................#",
-        "#............................#",
-        "#..........####..............#",
-        "#............................#",
-        "#.................####.......#",
-        "#............................#",
-        "#..........B.............#####",
-        "#.............C..............#",
-        "#............................#",
-        "#..........##...##...........#",
-        "#.P.....^^^##^^^##^^..S......#",
-        "##############################"
-    };
-
-        // Room 3: cross the spike pit on crumbling stones, spring up, then climb left (the last platform crumbles too)
-    const char* room2[ROWS] = {
         "#............................#",
         "#............................#",
         "#............................#",
         "#............................#",
         "#...E........................#",
-        "#..#####.....................#",
-        "#................B...........#",
-        "#..........XX................#",
+        "########^^^^^^^#######.......#",
+        "######################.......#",
         "#............................#",
-        "#...............####.........#",
+        "#.............B..............#",
         "#............................#",
-        "#............B.........####..#",
-        "#...............C............#",
-        "#............................#",
-        "#.......XX...XX...XX.........#",
-        "#.P....^^^^^^^^^^^^^^.......S#",
+        "#.............##.........S...#",
+        "#.P.....^^....##...^^^...#...#",
         "##############################"
+    };
+
+    // Room 2 (medium): dash + crystal over the pit, climb the wall on the right, then cross the crumbling platforms to the left
+    const char* room1[ROWS] = {
+        "##############################",
+        "#............................#",
+        "#..............B.............#",
+        "#....E.....................B.#",
+        "#.######.....................#",
+        "#............................#",
+        "#............................#",
+        "#.......S....................#",
+        "##########..XX...XX..###.....#",
+        "#########^^^^^^^^^^^^###..####",
+        "########################..####",
+        "#.........................####",
+        "#.............C......B....####",
+        "#.........................####",
+        "#.........................####",
+        "#.P......^^^^^^^^^^.......####",
+        "##############################"
+    };
+
+    // Room 3 (hard): everything together. crumbling platforms and a crystal, spring + climb, then a crystal in the air to reach the flag
+    const char* room2[ROWS] = {
+        "##############################",
+        "#............................#",
+        "#..........B.................#",
+        "#....E.......................#",
+        "########...................B.#",
+        "########.....................#",
+        "########..C................###",
+        "########...................###",
+        "########......XX....####...###",
+        "########^^^^^^^^^^^^####...###",
+        "########################...###",
+        "#..........................###",
+        "#..............C..B........###",
+        "#..........................###",
+        "#........XX..........XX....###",
+        "#.P......................S.###",
+        "######^^^^^^^^^^^^^^^^^^#######"
     };
     // ---- copy room 0 ----
     rooms[0].RoomID = 0;
@@ -751,6 +759,12 @@ void rendering(RenderWindow& window){
         if (madeline.DashDirX == 0) top = DASH_UP_TOP;
         rect = IntRect(dashFrame * DASH_W, top, DASH_W, FRAME_H);
     }
+
+    else if (madeline.IsClimbing) {
+        int climbFrame = (int)(climbTime / CLIMB_FRAME_TIME) % CLIMB_FRAMES;   // 0, 1, 2, 3
+        rect = IntRect(CLIMB_X + climbFrame * CLIMB_W, CLIMB_TOP, CLIMB_W, FRAME_H);
+    }
+
     else if (isRunning) rect = IntRect(runX[animFrame], FRAME_TOP, runW[animFrame], FRAME_H);
     else                rect = IntRect(IDLE_X, FRAME_TOP, IDLE_W, FRAME_H);
 
@@ -990,6 +1004,10 @@ void respawnPlayer(int roomID){
 void updateAnimation(float dt) {
     objectTime += dt;
     springTimer -= dt;
+
+    if (madeline.IsClimbing) climbTime += dt;
+    else {climbTime = 0;}
+
     if (madeline.VelocityX > 0) madeline.FacingDirX = 1;
     if (madeline.VelocityX < 0) madeline.FacingDirX = -1;
 
