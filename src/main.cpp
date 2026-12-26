@@ -3,6 +3,7 @@
 #include <string>
 #include <iostream>
 #include <cmath>
+#include <ctime>
 #include <cstdlib> //for using the rand() in the death particles generator
 #include <fstream> //file i/o library
 using namespace std;
@@ -16,7 +17,7 @@ const int ROWS = 17;
 const int COLS = 30;
 const int TILE = 32;
 const int NUM_ROOMS = 3;
-const int MAX_PLAYERS = 10;
+const int MAX_PLAYERS = 50;
 const int MAX_STRAWBERRIES = 8;
 const int MAX_CRYSTALS = 6; 
 const float JUMP_SPEED = 435;        //eljump el3adya
@@ -35,6 +36,8 @@ const string SAVE_FILE = "../assets/players.txt";
 const int MAX_CRUMBLES = 12;           // max el crumble tiles elly momken yeb2o fel room wa7da
 const int CRUMBLE_SHAKE_TIME = 40;     // frames 2bl ma elbolck y5tfy
 const int CRUMBLE_RESPAWN_TIME = 180;  // frames l7d ma elblock yrg3
+const int MAX_MYSTERY = 8;          // max number of mystery boxes in the whole game
+const int MYSTERY_POINTS = 200;     // points given by the "points" result
 
 struct PlayerRecord {
     string Name;
@@ -82,6 +85,12 @@ struct CrumblePlatform {
     int Timer;   
 };
 
+struct MysteryBox {
+    int RoomID;
+    float X, Y;
+    bool IsCollected;
+};
+
 
 struct RoomMap {
     int RoomID;
@@ -120,6 +129,11 @@ Strawberry strawberries[MAX_STRAWBERRIES];
 DashCrystal crystals[MAX_CRYSTALS];
 CrumblePlatform crumbles[MAX_CRUMBLES];
 int crumbleCount = 0;
+MysteryBox mysteryBoxes[MAX_MYSTERY];
+int mysteryCount = 0;
+int bonusStrawberries = 0;          // strawberries that came from mystery boxes
+string mysteryMessage = "";         // the text shown after taking a box
+float mysteryMessageTimer = 0;      // seconds left to show it
 Madeline madeline;
 int currentRoom = 0;
 const int MAX_PARTICLES = 40; //ghoneim death particles 
@@ -279,7 +293,9 @@ void saveRoomGrid(int room);
 void loadRoomGrid(int room);
 void drawStaminaBar(RenderWindow& window);
 void handleVerticalInput(float dt);
+void handleMysteryBoxes(float dt);
 int main() {
+    srand(time(0));
     RenderWindow window(VideoMode(COLS * TILE, ROWS * TILE), "Celeste");
     window.setFramerateLimit(60);
     initRooms();
@@ -398,6 +414,7 @@ int main() {
             updateMovement(dt);
             updateAnimation(dt);
             handleSpringsAndCrystals();
+            handleMysteryBoxes(dt);
             handleCrumblePlatforms();
             handleHazardsStrawberriesAndExit();
             updateParticles(dt);
@@ -485,12 +502,12 @@ void initRooms() {
     const char* room0[ROWS] = {
         "##############################",
         "#............................#",
+        "#............................#",
+        "#............................#",
+        "#............................#",
         "#.................B..........#",
         "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
-        "#............................#",
+        "#..........Q.................#",
         "#...E........................#",
         "########^^^^^^^#######.......#",
         "######################.......#",
@@ -509,7 +526,7 @@ void initRooms() {
         "#..............B.............#",
         "#....E.....................B.#",
         "#.######.....................#",
-        "#............................#",
+        "#.....................Q......#",
         "#............................#",
         "#.......S....................#",
         "##########..XX...XX..###.....#",
@@ -517,7 +534,7 @@ void initRooms() {
         "########################..####",
         "#.........................####",
         "#.............C......B....####",
-        "#.........................####",
+        "#.....Q...................####",
         "#.........................####",
         "#.P......^^^^^^^^^^.......####",
         "##############################"
@@ -537,7 +554,7 @@ void initRooms() {
         "########^^^^^^^^^^^^####...###",
         "########################...###",
         "#..........................###",
-        "#..............C..B........###",
+        "#...........Q..C..B........###",
         "#..........................###",
         "#........XX..........XX....###",
         "#.P......................S.###",
@@ -605,7 +622,8 @@ void initObjects() {
                     crystalCount++;
                     rooms[room].Grid[r][c] = '.';
                 }
-                else if (t == 'X' && crumbleCount < MAX_CRUMBLES) {
+                else if (t == 'X' && crumbleCount < MAX_CRUMBLES) 
+                {
                     crumbles[crumbleCount].RoomID = room;
                     crumbles[crumbleCount].X = c * TILE;
                     crumbles[crumbleCount].Y = r * TILE;
@@ -613,6 +631,15 @@ void initObjects() {
                     crumbles[crumbleCount].Timer = 0;
                     crumbleCount++;
                     
+                }
+                else if (t == 'Q' && mysteryCount < MAX_MYSTERY) 
+                {
+                    mysteryBoxes[mysteryCount].RoomID = room;
+                    mysteryBoxes[mysteryCount].X = c * TILE;
+                    mysteryBoxes[mysteryCount].Y = r * TILE;
+                    mysteryBoxes[mysteryCount].IsCollected = false;
+                    mysteryCount++;
+                    rooms[room].Grid[r][c] = '.';   // the box is drawn from the array, like the strawberry
                 }
             }
         }
@@ -624,7 +651,13 @@ void startNewGame(){
     for (int i = 0; i < strawberryCount; i++) {
         strawberries[i].IsCollected = false;
     }
-    resetCrumbles(); 
+    resetCrumbles();
+    for (int i = 0; i < mysteryCount; i++) 
+    {
+        mysteryBoxes[i].IsCollected = false;
+    }
+    bonusStrawberries = 0;
+    mysteryMessageTimer = 0; 
     loadRoom(0);
     madeline.DeathCount = 0;
     madeline.Score = 0;
@@ -743,6 +776,16 @@ void rendering(RenderWindow& window){
         // tileSprite.setColor(Color(255, 200, 170)); //orange tint fel crumbling platforms
         drawRock(window, r, c, shakeX);
         // tileSprite.setColor(Color::White); 
+    }
+    //render mystery boxes: purple square with a white "?"
+    RectangleShape mysteryShape(Vector2f(TILE - 8, TILE - 8));
+    mysteryShape.setFillColor(Color(150, 60, 200));   // purple
+    for (int i = 0; i < mysteryCount; i++) {
+        if (mysteryBoxes[i].RoomID != currentRoom) continue;
+        if (mysteryBoxes[i].IsCollected) continue;
+        mysteryShape.setPosition(mysteryBoxes[i].X + 4, mysteryBoxes[i].Y + 4 + floatY);
+        window.draw(mysteryShape);
+        drawTextAt(window, "?", mysteryBoxes[i].X + 11, mysteryBoxes[i].Y + 3 + floatY, 22, Color::White);
     }
 
        // ---- Madeline ----
@@ -1446,7 +1489,7 @@ int collected = 0;
             collected++;
         }
     }
-    return collected;
+    return collected + bonusStrawberries;
 }
 
 // Draws the HUD: deaths and room on the top left, strawberries and score on the top right
@@ -1474,6 +1517,10 @@ void drawHud(RenderWindow& window) {
     drawTextAt(window, to_string(madeline.Score), rightX + gap, line2Y, 20, Color::White);
     // top center: el speedrun timer
     drawTextCentered(window, timer(runTime), line1Y, 26, Color::White);
+    // message after taking a mystery box
+    if (mysteryMessageTimer > 0) {
+        drawTextCentered(window, mysteryMessage, line2Y + 40, 24, Color(200, 120, 255));
+    }
 }
 
 // el pause menu: el game mestany wara, w fo2eh shasha soda nos shafafa w el buttons
@@ -1846,5 +1893,46 @@ void handleVerticalInput(float dt) {
 
         // Gravity
         madeline.VelocityY += gravity * dt;
+    }
+}
+
+
+// mystery box: when Madeline touches it, we pick a random result
+void handleMysteryBoxes(float dt) {
+    // count down the message timer
+    if (mysteryMessageTimer > 0) mysteryMessageTimer -= dt;
+
+    for (int i = 0; i < mysteryCount; i++) {
+        if (mysteryBoxes[i].RoomID != currentRoom) continue;
+        if (mysteryBoxes[i].IsCollected) continue;
+        if (!touches(mysteryBoxes[i].X, mysteryBoxes[i].Y)) continue;
+
+        mysteryBoxes[i].IsCollected = true;   // it never comes back
+        int result = rand() % 3;              // 0, 1 or 2
+
+        if (result == 0) {
+            // result 0: acts like a strawberry
+            bonusStrawberries++;
+            players[currentPlayer].StrawberriesCollected += 1;
+            madeline.Score += 100;
+            players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
+            strawberrySound.play();
+            mysteryMessage = "Strawberry! +100";
+        }
+        else if (result == 1) {
+            // result 1:madeline dies and goes back to the start
+            mysteryMessage = "Unlucky! You died";
+            spawnDeathParticles(madeline.X, madeline.Y);   // blood drops, like the other deaths
+            deathSound.play();
+            respawnPlayer(currentRoom);   // this already adds +1 death and returns her to the start
+        }
+        else {
+            // result 2: bonus points
+            madeline.Score += MYSTERY_POINTS;
+            players[currentPlayer].BestScore = max(players[currentPlayer].BestScore, madeline.Score);
+            strawberrySound.play();
+            mysteryMessage = "Bonus! +" + to_string(MYSTERY_POINTS) + " points";
+        }
+        mysteryMessageTimer = 1.5f;   // show the message for 1.5 seconds
     }
 }
